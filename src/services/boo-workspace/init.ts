@@ -43,7 +43,31 @@ function toTitleCase(str: string): string {
 	return str.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-export async function initWorkspace(workspaceRoot: string, generateDescription: GenerateDescription): Promise<void> {
+async function copyAgentsTemplate(workspaceRoot: string, extensionPath: string): Promise<void> {
+	const targetPath = path.join(workspaceRoot, ".boo", "agents.yaml")
+	if (await fileExists(targetPath)) return
+
+	const templatePath = path.join(extensionPath, "assets", "boo-workspace", "agents.yaml")
+	const template = await fs.readFile(templatePath, "utf-8")
+	await fs.writeFile(targetPath, template, "utf-8")
+}
+
+/**
+ * Ensure an existing Boo workspace has a `.boo/agents.yaml`. Call this on activation for
+ * already-initialized workspaces: it recreates the file from the shipped template only when
+ * it is missing, so deleting `.boo/agents.yaml` and reloading the window regenerates a fresh
+ * copy — while a writer's existing (possibly hand-edited) file is always left untouched.
+ */
+export async function ensureAgentsFile(workspaceRoot: string, extensionPath: string): Promise<void> {
+	await ensureDir(path.join(workspaceRoot, ".boo"))
+	await copyAgentsTemplate(workspaceRoot, extensionPath)
+}
+
+export async function initWorkspace(
+	workspaceRoot: string,
+	generateDescription: GenerateDescription,
+	extensionPath?: string,
+): Promise<void> {
 	const folderName = path.basename(workspaceRoot)
 
 	await ensureDir(path.join(workspaceRoot, ".boo"))
@@ -56,6 +80,10 @@ export async function initWorkspace(workspaceRoot: string, generateDescription: 
 		"Describe how you want the AI to behave.\n",
 	)
 	await writeIfAbsent(path.join(workspaceRoot, ".boo", "settings.json"), "{}\n")
+
+	if (extensionPath) {
+		await copyAgentsTemplate(workspaceRoot, extensionPath)
+	}
 
 	await writeIfAbsent(
 		path.join(workspaceRoot, "knowledge", "knowledge.boo.md"),

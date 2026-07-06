@@ -11,13 +11,14 @@ vi.mock("vscode", () => ({
 	},
 }))
 
-// Mock Package module
+// Mock Package module. Use an arbitrary name unrelated to any real product
+// branding so this test doesn't snag on future rebrands.
 vi.mock("../../../shared/package", () => ({
 	Package: {
-		name: "zoo-code",
-		publisher: "ZooCodeOrganization",
+		name: "mock-package-name",
+		publisher: "mock-publisher",
 		version: "1.0.0",
-		outputChannel: "Zoo-Code",
+		outputChannel: "Mock Output Channel",
 	},
 }))
 
@@ -563,11 +564,11 @@ describe("newTaskTool", () => {
 			})
 
 			// Verify that VSCode configuration was accessed with Package.name
-			expect(mockGetConfiguration).toHaveBeenCalledWith("zoo-code")
+			expect(mockGetConfiguration).toHaveBeenCalledWith("mock-package-name")
 			expect(mockGet).toHaveBeenCalledWith("newTaskRequireTodos", false)
 		})
 
-		it("should use current Package.name value (zoo-code-nightly) when accessing VSCode configuration", async () => {
+		it("should use current Package.name value (a different name) when accessing VSCode configuration", async () => {
 			// Arrange: capture calls to VSCode configuration and ensure we can assert the namespace
 			const mockGet = vi.fn().mockReturnValue(false)
 			const mockGetConfiguration = vi.fn().mockReturnValue({
@@ -577,7 +578,7 @@ describe("newTaskTool", () => {
 
 			const pkg = await import("../../../shared/package")
 			const originalName = (pkg.Package as any).name
-			;(pkg.Package as any).name = "zoo-code-nightly"
+			;(pkg.Package as any).name = "mock-package-name-nightly"
 
 			try {
 				const block: ToolUse<"new_task"> = {
@@ -597,12 +598,38 @@ describe("newTaskTool", () => {
 				})
 
 				// Assert: configuration was read using the dynamic nightly namespace
-				expect(mockGetConfiguration).toHaveBeenCalledWith("zoo-code-nightly")
+				expect(mockGetConfiguration).toHaveBeenCalledWith("mock-package-name-nightly")
 				expect(mockGet).toHaveBeenCalledWith("newTaskRequireTodos", false)
 			} finally {
 				;(pkg.Package as any).name = originalName
 			}
 		})
+	})
+
+	it("blocks delegation when the current task is itself a delegated sub-agent", async () => {
+		const block: ToolUse<"new_task"> = {
+			type: "tool_use",
+			name: "new_task",
+			params: {
+				mode: "draft",
+				message: "Try to delegate further",
+				todos: "[ ] Test todo",
+			},
+			partial: false,
+		}
+
+		const nestedCline = { ...mockCline, parentTaskId: "mock-parent-task-id" }
+
+		await newTaskTool.handle(nestedCline as any, withNativeArgs(block), {
+			askApproval: mockAskApproval,
+			handleError: mockHandleError,
+			pushToolResult: mockPushToolResult,
+		})
+
+		expect(mockAskApproval).not.toHaveBeenCalled()
+		expect(mockStartSubtask).not.toHaveBeenCalled()
+		expect(mockCline.recordToolError).toHaveBeenCalledWith("new_task")
+		expect(mockPushToolResult).toHaveBeenCalledWith(expect.stringContaining("tools:newTask.noNestedDelegation"))
 	})
 
 	// Add more tests for error handling (invalid mode, approval denied) if needed

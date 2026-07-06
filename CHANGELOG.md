@@ -8,6 +8,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.61.0
+
+### Added
+
+- **Collaborate mode becomes a concierge:** Collaborate now detects when your request matches a specialized sub-agent (Outline, Draft, Knowledge Lookup, etc.), composes a handoff brief, and delegates to it — you converse inside the sub-agent session as long as needed, then land back in Collaborate with a structured summary when it's done.
+- **User-editable sub-agents:** Sub-agent behavior is now defined in `.boo/agents.yaml`, a plain YAML file scaffolded into every new Boo workspace (with `.roomodes` still honored as a fallback in non-Boo workspaces, for fork compatibility). Two new optional fields drive the concierge flow:
+    - `inputs` — tells the concierge what the handoff brief must contain when delegating to this agent
+    - `doneWhen` — tells the sub-agent when it should propose completion
+    - Editing the file live-updates available agents; no extension update needed to change the writing workflow
+- **Visible handoff:** Before delegating, the concierge always surfaces the full handoff brief as a readable card for you to approve or reject — no silent delegation. Rejecting keeps you in Collaborate so you can redirect before the sub-agent spawns.
+- **Session breadcrumb and exit controls:** While a sub-agent session is active, the chat header shows a `Collaborate › Outlining`-style breadcrumb with **Done** and **Abandon** controls — Done wraps up the session now (even if its completion criteria aren't met yet), Abandon ends it without reporting results and returns you to Collaborate. Switching modes via the selector is blocked with a notice while a session is active, so you can't accidentally lose in-progress delegated work.
+- **Validate agents:** New "Validate agents" action in the Modes settings config menu checks `.boo/agents.yaml` (or `.roomodes`) and reports friendly errors (invalid YAML, schema issues, duplicate slugs) plus quality warnings — missing `whenToUse` (agent invisible to the concierge), missing `inputs`/`doneWhen` (low-quality delegation) — without needing to reload the workspace to find out something's wrong.
+
+### Changed
+
+- **Sub-agent completion summaries are now structured by convention:** every sub-agent's `attempt_completion` result states what was created or changed, decisions made with the writer, unresolved threads, and any pending canon proposals — so the concierge (and you) get a consistent report back regardless of which agent ran.
+- **"Edit Project Modes" now resolves the right file automatically:** the settings button no longer assumes `.roomodes` — it asks the extension host to resolve `.boo/agents.yaml` vs `.roomodes` based on the current workspace, so Boo-workspace writers no longer risk creating a stray `.roomodes` file.
+
+### Fixed
+
+- Sub-agents (delegated child sessions) could previously call `new_task` themselves, allowing nested delegation the design never intended. `new_task` now fails with a clear message when invoked from inside a delegated session — only the top-level concierge conversation can delegate.
+
+## 3.60.1
+
+### Added
+
+- **Brainstorm Mode:** New mode for open-ended, big-picture project development after the foundation is established. Engages flexibly with whatever is on the writer's mind instead of redirecting "out of scope" topics, and offers to hand off to Outline when the structural picture has genuinely settled.
+
+### Changed
+
+- **Outline Mode is now sub-agent only:** Its `whenToUse` discourages direct switching — it is spawned via sub-task by Collaborate (and now Brainstorm). Users are pointed to Brainstorm for project-level planning and Collaborate for writing.
+- **Knowledge Lookup delegation across modes:** Collaborate, Brainstorm, and Outline no longer bulk-read the `knowledge/` detail files. They read the lightweight `glossary.md` index inline and delegate fact-finding to the Knowledge Lookup sub-agent, keeping the main thread light. A new `knowledge_lookup.model` field in `.boo/config.yaml` lets lookups run on a cheaper model.
+- **Knowledge Lookup favors targeted grep:** Instructions now encourage grepping the grep-friendly knowledge files and reading only matching sections, then returning a synthesized, self-contained report. Callers are guided to pass fully-formed questions rather than bare keywords.
+- **Collaborate pre-draft exploration is more free-form:** Before the structured drafting process, Collaborate now opens a relaxed, multi-turn back-and-forth to clarify section details with the user, rather than a single orienting question.
+
 ## 3.60.0
 
 ### Added

@@ -1282,6 +1282,12 @@ export const webviewMessageHandler = async (
 		case "cancelTask":
 			await provider.cancelTask()
 			break
+		case "abandonSubtask":
+			await provider.abandonCurrentSubtask()
+			break
+		case "forceSubtaskDone":
+			await provider.forceCurrentSubtaskDone()
+			break
 		case "cancelAutoApproval":
 			// Cancel any pending auto-approval timeout for the current task
 			provider.getCurrentTask()?.cancelAutoApprovalTimeout()
@@ -1325,6 +1331,30 @@ export const webviewMessageHandler = async (
 				openFile(customModesFilePath)
 			}
 
+			break
+		}
+		case "openProjectModesFile": {
+			const { filePath, defaultContent } = await provider.customModesManager.getProjectModesFileInfo()
+			openFile(filePath, { create: true, content: defaultContent })
+			break
+		}
+		case "validateAgents": {
+			try {
+				const agentsValidation = await provider.customModesManager.validateAgentsFile()
+				await provider.postMessageToWebview({ type: "agentsValidationResult", agentsValidation })
+			} catch (error) {
+				provider.log(
+					`Error validating agents file: ${JSON.stringify(error, Object.getOwnPropertyNames(error), 2)}`,
+				)
+				await provider.postMessageToWebview({
+					type: "agentsValidationResult",
+					agentsValidation: {
+						filePath: undefined,
+						errors: [t("common:customModes.validate.unexpectedError", { error: String(error) })],
+						warnings: [],
+					},
+				})
+			}
 			break
 		}
 		case "openTerminalProfilePicker": {
@@ -1551,9 +1581,18 @@ export const webviewMessageHandler = async (
 
 			break
 
-		case "mode":
+		case "mode": {
+			const currentTask = provider.getCurrentTask()
+			if (currentTask?.parentTaskId) {
+				// Switching modes here would tear down the active delegated sub-agent
+				// session; the writer must finish or abandon it first (see breadcrumb
+				// Done/Abandon actions in the webview).
+				vscode.window.showInformationMessage(t("common:info.mode_switch_blocked_during_delegation"))
+				break
+			}
 			await provider.handleModeSwitch(message.text as Mode)
 			break
+		}
 		case "updatePrompt":
 			if (message.promptMode && message.customPrompt !== undefined) {
 				const existingPrompts = getGlobalState("customModePrompts") ?? {}
