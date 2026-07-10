@@ -35,6 +35,10 @@
 						"type": "string",
 						"description": "Prose completion criteria injected into this agent's own system prompt to shape when it proposes attempt_completion."
 					},
+					"model": {
+						"type": ["string", "null"],
+						"description": "Name of an API configuration profile to run this agent on when it is spawned as a sub-agent. Blank or absent means the agent inherits whatever profile the dispatching agent is using."
+					},
 					"source": {
 						"type": "string",
 						"enum": ["global", "project"]

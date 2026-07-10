@@ -24,6 +24,12 @@
 
 @theme {
 	--font-display: var(--vscode-font-family);
+	/* Manuscript viewer (editorial design system, planning/boo-code-project-context.md) */
+	--font-manuscript: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+	--color-ms-page: var(--vscode-editor-background);
+	--color-ms-ink: var(--vscode-editor-foreground);
+	--color-ms-gold: #c9a227;
+	--color-ms-accent: #e04a2a;
 
 	--text-xs: calc(var(--vscode-font-size) * 0.85);
 	--text-sm: calc(var(--vscode-font-size) * 0.9);
@@ -111,6 +117,8 @@
 	--color-vscode-toolbar-hoverOutline: var(--vscode-toolbar-hoverOutline);
 
 	--color-vscode-panel-border: var(--vscode-panel-border);
+
+	--color-vscode-editorWidget-background: var(--vscode-editorWidget-background);
 
 	--color-vscode-sideBar-foreground: var(--vscode-sideBar-foreground);
 	--color-vscode-sideBar-background: var(--vscode-sideBar-background);

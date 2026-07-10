@@ -974,7 +974,7 @@ describe("CustomModesManager", () => {
 
 			await manager.deleteCustomMode("non-existent-mode")
 
-			expect(mockShowError).toHaveBeenCalledWith("customModes.errors.deleteFailed")
+			expect(mockShowError).toHaveBeenCalledWith("common:customModes.errors.deleteFailed")
 		})
 	})
 
@@ -1721,8 +1721,8 @@ describe("CustomModesManager", () => {
 				if (path === mockRoomodes) {
 					return yaml.stringify(roomodesContent)
 				}
-				if (path.includes("rules-code")) {
-					return "Custom rules for code mode"
+				if (path.includes("rules-draft")) {
+					return "Custom rules for draft mode"
 				}
 				if (path === mockSettingsPath) {
 					return yaml.stringify({ customModes: [] })
@@ -1731,14 +1731,14 @@ describe("CustomModesManager", () => {
 			})
 			;(fs.stat as Mock).mockResolvedValue({ isDirectory: () => true })
 			;(fs.readdir as Mock).mockResolvedValue([
-				{ name: "rule1.md", isFile: () => true, parentPath: "/mock/workspace/.roo/rules-code" },
+				{ name: "rule1.md", isFile: () => true, parentPath: "/mock/workspace/.roo/rules-draft" },
 			])
 
 			const result = await manager.exportModeWithRules("draft")
 
 			expect(result.success).toBe(true)
 			expect(result.yaml).toContain("Custom Code Mode")
-			expect(result.yaml).toContain("Custom rules for code mode")
+			expect(result.yaml).toContain("Custom rules for draft mode")
 			// Should NOT delete the rules directory
 			expect(fs.rm).not.toHaveBeenCalled()
 		})

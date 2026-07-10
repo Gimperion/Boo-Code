@@ -47,6 +47,7 @@ describe("ClineProvider.delegateParentAndOpenChild()", () => {
 			getTaskWithId,
 			updateTaskHistory,
 			handleModeSwitch,
+			applyModeModelOverride: (ClineProvider.prototype as any).applyModeModelOverride,
 			log: vi.fn(),
 		} as unknown as ClineProvider
 
@@ -129,6 +130,7 @@ describe("ClineProvider.delegateParentAndOpenChild()", () => {
 			getTaskWithId,
 			updateTaskHistory,
 			handleModeSwitch,
+			applyModeModelOverride: (ClineProvider.prototype as any).applyModeModelOverride,
 			log: vi.fn(),
 		} as unknown as ClineProvider
 
@@ -141,5 +143,112 @@ describe("ClineProvider.delegateParentAndOpenChild()", () => {
 
 		// Verify ordering: createTask → updateTaskHistory → child.start
 		expect(callOrder).toEqual(["createTask", "updateTaskHistory", "child.start"])
+	})
+
+	describe("model override from the target mode's `model` field", () => {
+		const makeProvider = (overrides: {
+			model?: string | null
+			profiles?: { id: string; name: string }[]
+			activateProviderProfile?: ReturnType<typeof vi.fn>
+		}) => {
+			const parentTask = { taskId: "parent-1", emit: vi.fn() } as any
+			const activateProviderProfile = overrides.activateProviderProfile ?? vi.fn().mockResolvedValue(undefined)
+
+			const provider = {
+				emit: vi.fn(),
+				getCurrentTask: vi.fn(() => parentTask),
+				removeClineFromStack: vi.fn().mockResolvedValue(undefined),
+				createTask: vi.fn().mockResolvedValue({ taskId: "child-1", start: vi.fn() }),
+				getTaskWithId: vi.fn().mockResolvedValue({
+					historyItem: { id: "parent-1", task: "Parent", tokensIn: 0, tokensOut: 0, totalCost: 0 },
+				}),
+				updateTaskHistory: vi.fn(),
+				handleModeSwitch: vi.fn().mockResolvedValue(undefined),
+				customModesManager: {
+					getCustomModes: vi.fn().mockResolvedValue([
+						{
+							slug: "draft",
+							name: "✍️ Draft",
+							roleDefinition: "role",
+							groups: ["read", "edit"],
+							model: overrides.model,
+						},
+					]),
+				},
+				providerSettingsManager: {
+					listConfig: vi.fn().mockResolvedValue(overrides.profiles ?? []),
+				},
+				activateProviderProfile,
+				applyModeModelOverride: (ClineProvider.prototype as any).applyModeModelOverride,
+				log: vi.fn(),
+			} as unknown as ClineProvider
+
+			return { provider, activateProviderProfile }
+		}
+
+		const delegate = (provider: ClineProvider) =>
+			(ClineProvider.prototype as any).delegateParentAndOpenChild.call(provider, {
+				parentTaskId: "parent-1",
+				message: "Do something",
+				initialTodos: [],
+				mode: "draft",
+			})
+
+		it("activates the configured profile without pinning it to the mode", async () => {
+			const { provider, activateProviderProfile } = makeProvider({
+				model: "Fast Drafter",
+				profiles: [{ id: "p1", name: "Fast Drafter" }],
+			})
+
+			await delegate(provider)
+
+			expect(activateProviderProfile).toHaveBeenCalledWith({ name: "Fast Drafter" }, { persistModeConfig: false })
+		})
+
+		it("inherits the dispatching agent's profile when model is blank", async () => {
+			const { provider, activateProviderProfile } = makeProvider({
+				model: "   ",
+				profiles: [{ id: "p1", name: "Fast Drafter" }],
+			})
+
+			await delegate(provider)
+
+			expect(activateProviderProfile).not.toHaveBeenCalled()
+		})
+
+		it("inherits the dispatching agent's profile when model is null (blank YAML key)", async () => {
+			const { provider, activateProviderProfile } = makeProvider({
+				model: null,
+				profiles: [{ id: "p1", name: "Fast Drafter" }],
+			})
+
+			await delegate(provider)
+
+			expect(activateProviderProfile).not.toHaveBeenCalled()
+		})
+
+		it("continues with the inherited profile when the configured profile does not exist", async () => {
+			const { provider, activateProviderProfile } = makeProvider({
+				model: "Ghost Profile",
+				profiles: [{ id: "p1", name: "Fast Drafter" }],
+			})
+
+			const child = await delegate(provider)
+
+			expect(activateProviderProfile).not.toHaveBeenCalled()
+			expect(child.taskId).toBe("child-1")
+		})
+
+		it("still creates the child when profile activation fails", async () => {
+			const { provider } = makeProvider({
+				model: "Fast Drafter",
+				profiles: [{ id: "p1", name: "Fast Drafter" }],
+				activateProviderProfile: vi.fn().mockRejectedValue(new Error("boom")),
+			})
+
+			const child = await delegate(provider)
+
+			expect(child.taskId).toBe("child-1")
+		})
 	})
 })

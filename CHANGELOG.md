@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.62.0
+
+### Added
+
+- **Manuscript viewer:** `components/*/main.md` now opens in a rendered, annotatable prose viewer inside Boo workspaces (an "Open in text editor" button and VS Code's "Reopen Editor With…" get you back to raw markdown). Select any passage to attach a margin comment or a suggested rewrite; annotations are stored in an `annotations.json` sidecar next to `main.md` (the manuscript itself stays clean) and re-anchor automatically when the prose changes, with vanished passages honestly marked "orphaned."
+- **Revise button:** the viewer's Revise button packages all open annotations into a handoff brief andG starts a task in the Revise agent (respecting its per-agent `model` profile), which makes surgical edits to `main.md`. Dispatched annotations move to a "sent" group and can be cleared once you're happy with the result.
+- **Open in editor tab by default:** in Boo workspaces the chat now opens in an editor tab on startup instead of the activity-bar sidebar, controlled by the new `boo-code.defaultView` setting (`editor` by default; set to `sidebar` for the old behavior).
+
+- **Per-agent model selection in `.boo/agents.yaml`:** each agent entry now supports a `model` field naming an API configuration profile. When the concierge delegates to that agent, the sub-agent session runs on the named profile; leaving `model` blank (the default in the scaffolded template) makes the sub-agent inherit whatever profile the dispatching agent is using. If the named profile doesn't exist, a warning is shown and the sub-agent falls back to the inherited profile. Model selection is applied by the extension host — agents no longer read `.boo/config.yaml` to pick models for delegation.
+
+### Changed
+
+- **Draft agent instructions improved:** the scaffolded Draft specialist now deliberates before writing (emotional work of the beat, pacing, sensory grounding, character voice, continuity with surrounding prose), varies sentence structure, and mirrors the style of the existing narrative.
+
 ## 3.61.0
 
 ### Added

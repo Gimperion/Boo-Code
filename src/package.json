@@ -3,7 +3,7 @@
 	"displayName": "%extension.displayName%",
 	"description": "%extension.description%",
 	"publisher": "anthologist",
-	"version": "3.61.1",
+	"version": "3.62.0",
 	"icon": "assets/icons/icon.png",
 	"galleryBanner": {
 		"color": "#0d0d0f",
@@ -52,6 +52,18 @@
 	],
 	"main": "./dist/extension.js",
 	"contributes": {
+		"customEditors": [
+			{
+				"viewType": "boo-code.manuscriptViewer",
+				"displayName": "%customEditor.manuscriptViewer.displayName%",
+				"selector": [
+					{
+						"filenamePattern": "**/components/*/main.md"
+					}
+				],
+				"priority": "option"
+			}
+		],
 		"viewsContainers": {
 			"activitybar": [
 				{
@@ -298,6 +310,15 @@
 		"configuration": {
 			"title": "%configuration.title%",
 			"properties": {
+				"boo-code.defaultView": {
+					"type": "string",
+					"enum": [
+						"editor",
+						"sidebar"
+					],
+					"default": "editor",
+					"description": "%settings.defaultView.description%"
+				},
 				"boo-code.allowedCommands": {
 					"type": "array",
 					"items": {
