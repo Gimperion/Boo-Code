@@ -535,6 +535,38 @@ describe("addCustomInstructions", () => {
 		expect(result).not.toContain("Definition of Done:")
 	})
 
+	it("should include the Fidelity Contract when an artifact type is provided", async () => {
+		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+
+		const result = await addCustomInstructions("mode instructions", "", "/fake/path", "draft", {
+			artifact: "prose",
+		})
+
+		expect(result).toContain("Fidelity Contract:")
+		expect(result).toContain("scaffold → draft → polished")
+		expect(result).toContain("[gap: <the specific question>]")
+		expect(result).toContain("Never render above the working fidelity")
+	})
+
+	it("should render the outline ladder for outline artifacts", async () => {
+		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+
+		const result = await addCustomInstructions("mode instructions", "", "/fake/path", "outline", {
+			artifact: "outline",
+		})
+
+		expect(result).toContain("sketch → developed → confirmed")
+		expect(result).not.toContain("scaffold → draft → polished")
+	})
+
+	it("should omit the Fidelity Contract when no artifact type is provided", async () => {
+		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+
+		const result = await addCustomInstructions("mode instructions", "", "/fake/path", "draft")
+
+		expect(result).not.toContain("Fidelity Contract:")
+	})
+
 	it("should load AGENTS.md when settings.useAgentRules is true", async () => {
 		// Simulate no .roo/rules-test-mode directory
 		statMock.mockRejectedValueOnce({ code: "ENOENT" })

@@ -68,6 +68,30 @@ describe("CustomModeSchema", () => {
 			expect(() => validateCustomMode(validMode)).not.toThrow()
 		})
 
+		test("accepts mode with a valid artifact type", () => {
+			const validMode = {
+				slug: "test",
+				name: "Test Mode",
+				roleDefinition: "Test role definition",
+				artifact: "prose",
+				groups: ["read"] as const,
+			} satisfies ModeConfig
+
+			expect(() => validateCustomMode(validMode)).not.toThrow()
+		})
+
+		test("rejects an artifact type that is not on a known ladder", () => {
+			const invalidMode = {
+				slug: "test",
+				name: "Test Mode",
+				roleDefinition: "Test role definition",
+				artifact: "screenplay",
+				groups: ["read"] as const,
+			}
+
+			expect(() => validateCustomMode(invalidMode)).toThrow(ZodError)
+		})
+
 		test("rejects a non-string model value", () => {
 			const invalidMode = {
 				slug: "test",

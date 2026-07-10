@@ -112,6 +112,7 @@ ${await addCustomInstructions(baseInstructions, globalCustomInstructions || "", 
 	rooIgnoreInstructions,
 	settings,
 	doneWhen: modeConfig.doneWhen,
+	artifact: modeConfig.artifact,
 })}`
 
 	// Load boo context if enabled and file path is available

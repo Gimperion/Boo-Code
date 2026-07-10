@@ -3,9 +3,10 @@ import path from "path"
 import * as os from "os"
 import { Dirent } from "fs"
 
-import { isLanguage } from "@roo-code/types"
+import { type ArtifactType, isLanguage } from "@roo-code/types"
 
 import type { SystemPromptSettings } from "../types"
+import { getFidelityContractSection } from "./fidelity"
 
 import { LANGUAGES } from "../../../shared/language"
 import {
@@ -389,6 +390,7 @@ export async function addCustomInstructions(
 		rooIgnoreInstructions?: string
 		settings?: SystemPromptSettings
 		doneWhen?: string
+		artifact?: ArtifactType
 	} = {},
 ): Promise<string> {
 	const sections = []
@@ -455,6 +457,12 @@ export async function addCustomInstructions(
 	// Add mode-specific instructions after
 	if (typeof modeCustomInstructions === "string" && modeCustomInstructions.trim()) {
 		sections.push(`Mode-specific Instructions:\n${modeCustomInstructions.trim()}`)
+	}
+
+	// Bind agents that produce a fidelity-laddered artifact to the artifact's
+	// current resolution level (see sections/fidelity.ts).
+	if (options.artifact) {
+		sections.push(getFidelityContractSection(options.artifact))
 	}
 
 	// If this mode was spawned as a delegated sub-agent, tell it when to propose completion

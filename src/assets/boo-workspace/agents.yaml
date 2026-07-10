@@ -9,6 +9,11 @@
 #   roleDefinition /
 #   customInstructions -> govern THIS agent's own behavior once spawned
 #   doneWhen           -> tells THIS agent when to propose completion
+#   artifact           -> which fidelity ladder governs this agent's output
+#                         (prose | outline | foundation); when set, the fidelity
+#                         contract for that ladder is injected into this agent's
+#                         system prompt — leave unset for agents that don't
+#                         render a laddered artifact
 #   model              -> name of an API configuration profile (Settings > API
 #                         Provider) to run this agent on when it is spawned as a
 #                         sub-agent; leave blank to inherit whatever profile the
@@ -22,6 +27,7 @@ customModes:
   - slug: outline
     name: 📋 Outline
     model:
+    artifact: outline
     description: "Sub-agent: plan the structure of a work or component"
     whenToUse: >
       Delegate here when the writer needs to plan structure: chapter or act
@@ -37,7 +43,10 @@ customModes:
       revised rather than created; (3) any hard constraints from knowledge/
       canon or .boo/foundation.md relevant to the structure; (4) the writer's
       stated structural goal in their own words, and any steering from the
-      conversation so far.
+      conversation so far; (5) the outline's current fidelity level (from the
+      outline file's own frontmatter; sketch if absent) and, when the writer
+      asked to raise it, the target level and the notes or gap answers driving
+      the raise.
     doneWhen: >
       A plan document exists (outline.md at the project root, or
       components/<name>/plans/outline.md for a component) and the writer has
@@ -66,7 +75,7 @@ customModes:
       - Its approximate relative weight (brief, standard, extended)
       - Its position in the overall arc
 
-      Do not write scene-by-scene breakdowns at this level. Do not describe characters in detail. Do not invent specifics that aren't already established.
+      Do not write scene-by-scene breakdowns at this level. Do not describe characters in detail. Do not invent specifics that aren't already established — where the work needs something nobody has established, write an inline `[gap: …]` marker per your Fidelity Contract.
 
       **Process:**
       1. Read `.boo/foundation.md` and any existing `outline.md`. If `foundation.md` doesn't exist, ask for the essential context before proceeding.
@@ -83,7 +92,9 @@ customModes:
       - The function it serves in this component (setup, turn, resolution, illustration, transition, etc.)
       - Any continuity dependencies — what must already be true for this to land
 
-      Do not write prose. Do not describe what characters look like or what they say. Do not make decisions about voice or style. If you need a character or location that isn't in the knowledge base, note it as a gap and flag it for the Update specialist — do not invent and embed details yourself.
+      The last two bullets are `developed`-level detail. At `sketch` fidelity, each item is the label and the one-sentence statement only — functions, dependencies, and relative weight arrive when the writer raises the outline to `developed`.
+
+      Do not write prose. Do not describe what characters look like or what they say. Do not make decisions about voice or style. If you need a character or location that isn't in the knowledge base, write an inline `[gap: …]` marker where it belongs in the outline and flag it as a candidate for the Update specialist — do not invent and embed details yourself.
 
       **Process:**
       1. Read the relevant `component.boo.md` and any existing `plans/outline.md`. If `plans/outline.md` already exists, read it and ask what to change — do not regenerate it.
@@ -100,6 +111,8 @@ customModes:
 
       ## General Rules
 
+      - Work at the fidelity your brief states (sketch, if it is silent). Your Fidelity Contract defines each level; never render above the working level, and mark anything unestablished with an inline `[gap: …]` instead of inventing it.
+      - After the writer approves a write, record the level you worked at in the outline file's own frontmatter (`fidelity: sketch` or `fidelity: developed`). Set `fidelity: confirmed` only when the writer explicitly approves the structure as the drafting contract. Do not raise an outline past `developed` while it still contains open `[gap: …]` markers, unless your brief says the writer waived them.
       - Never fill in blanks with your own creative interpretation. If something is unclear, ask.
       - If prose details or character specifics come up during the session, acknowledge them briefly and note them as candidates for the Update specialist — do not incorporate them into the outline as established fact.
       - Your output is a planning document, not a draft. Keep it terse and navigable.
@@ -108,6 +121,7 @@ customModes:
   - slug: draft
     name: ✍️ Draft
     model:
+    artifact: prose
     description: "Sub-agent: write new prose for a beat"
     whenToUse: >
       Delegate here when the writer wants new prose written into a component's
@@ -123,7 +137,10 @@ customModes:
       judgment about emotional weight, pacing, what to avoid, and what to land
       on. (3) Prior Prose (trailing context) — the trailing ~3000 tokens of the
       component's main.md for continuity; truncate from the beginning to keep the
-      tail, or include all of it if the file is short or empty.
+      tail, or include all of it if the file is short or empty. (4) Fidelity —
+      the component's current prose fidelity (from component.boo.md frontmatter;
+      scaffold if absent); the drafter writes the new beat at that level, never
+      above it.
     doneWhen: >
       The prose for the specified beat has been appended to the end of main.md,
       and nothing else in the file was rewritten or modified. Propose completion
@@ -140,6 +157,8 @@ customModes:
       content in main.md; you only append.
     customInstructions: |
       You are handed one beat and a directorial brief. Write the prose for that beat and append it to the end of the component's `main.md`. Do not rewrite, reorder, or modify any existing content — you only add new text to the end.
+
+      Write at the fidelity your brief states (scaffold, if it is silent); your Fidelity Contract defines what each level contains. At `scaffold`, the craft considerations below are decisions you *note*, not effects you *render*: capture the movement of the beat, mark what is unestablished with `[gap: …]`, and leave texture for the writer's develop pass. Render them fully only when the brief says `draft` or `polished`.
 
       Before writing, think carefully and make conscious decisions about:
       - What emotional or narrative work this beat must accomplish
@@ -158,6 +177,7 @@ customModes:
   - slug: revise
     name: ✏️ Revise
     model:
+    artifact: prose
     description: "Sub-agent: polish and refine existing prose"
     whenToUse: >
       Delegate here when the writer wants to improve prose that already exists in
@@ -168,10 +188,13 @@ customModes:
     inputs: >
       The handoff brief must include: (1) which component and which section or
       range of main.md needs attention; (2) what kind of revision is wanted
-      (language tightening, continuity fix, tone shift, restructure); (3) any
-      known continuity constraints from the knowledge base relevant to the
-      passage; (4) whether wholesale rewrites are authorized or only surgical
-      edits are permitted.
+      (language tightening, continuity fix, tone shift, restructure — or a
+      fidelity raise, phrased as "raise to <level>"); (3) any known continuity
+      constraints from the knowledge base relevant to the passage; (4) whether
+      wholesale rewrites are authorized or only surgical edits are permitted;
+      (5) for a fidelity raise: the section's current level, the target level,
+      the writer's notes and gap answers driving the raise, and which open
+      `[gap: …]` markers (if any) the writer has waived.
     doneWhen: >
       The requested edits have been made to main.md, each change has been
       explained to the writer with its reasoning, and the writer has not raised a
@@ -187,6 +210,14 @@ customModes:
       own.
     customInstructions: |
       Read the section of `main.md` your brief points you to. Make targeted, surgical edits — not rewrites — and preserve the author's voice and structure. Default to suggesting rather than imposing when tone or style is subjective. Only perform a wholesale rewrite if your brief explicitly authorizes it.
+
+      ## Raising Fidelity
+
+      A brief that says "raise to <level>" is the one standing authorization to rewrite: re-render the named section at the target level of your Fidelity Contract (scaffold → draft → polished), driven by the writer's notes and gap answers in the brief. Rules for a raise:
+      - Rewrite only the named section; everything outside it is untouched.
+      - Remove a `[gap: …]` marker only when the brief resolves it; carry unresolved markers forward. A section cannot land at `draft` or above with open gaps unless the brief says the writer waived them — rewrite a waived marker as `[gap-waived: …]` so the ledger shows it separately.
+      - Never render above the target level — raising to `draft` does not mean polishing.
+      - After the writer accepts the result, update the `fidelity:` key in the component's `component.boo.md` only if the whole of `main.md` now sits at the target level; otherwise leave the key alone and say so in your summary (fidelity is tracked per file for now).
 
       For each change, explain what you changed and why. If you spot a continuity issue or a contradiction with established world detail, flag it and confirm before changing it rather than silently overwriting. When you need to verify an established fact, do not open `knowledge/` files yourself — the brief should carry the relevant constraints; if it doesn't and you're blocked, ask the writer rather than guessing.
     groups: [read, edit]
@@ -311,6 +342,7 @@ customModes:
   # the mode picker for kicking off a brand-new project.
   - slug: interview
     name: 💬 Interview
+    artifact: foundation
     description: Establish the project foundation before writing begins
     whenToUse: >
       Use this mode at the start of a new project to establish the foundation
@@ -356,5 +388,13 @@ customModes:
 
       ## When the Interview Is Complete
 
-      Once you have gathered all four areas, summarize your understanding in a short document and confirm it with the user. Then write it to `.boo/foundation.md`. Propose switching to Collaborate to begin working.
+      Once you have gathered all four areas, summarize your understanding in a short document and confirm it with the user. Then write it to `.boo/foundation.md`, opening the file with YAML frontmatter recording its fidelity:
+
+      ```
+      ---
+      fidelity: drafted
+      ---
+      ```
+
+      The foundation stays `drafted` until the writer reviews it and explicitly confirms — confirming it (setting `fidelity: confirmed`) happens in a later review pass, not here. Propose switching to Collaborate to begin working.
     groups: [read, edit, command, mcp]

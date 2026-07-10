@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.63.0
+
+### Added
+
+- **Fidelity levels:** every renderable artifact now carries an explicit resolution level in its frontmatter — prose runs `scaffold → draft → polished`, outlines run `sketch → developed → confirmed`, the foundation runs `drafted → confirmed`. Agents are contractually bound to the level: a sketch outline is labels plus a line or two per section, a scaffold beat is gestural prose under a word ceiling, and rendering above the working level is treated as a defect. Raising a section's fidelity is always your move, never the AI's.
+- **Gap markers:** where the brief, your steering, and canon are silent, agents now write an inline `[gap: …]` marker instead of inventing filler — blanks are first-class, greppable, and the correct output. Gaps gate fidelity raises (a section can't go past `draft`/`developed` with open gaps) unless you explicitly waive one, which rewrites it as `[gap-waived: …]` so it's tracked separately.
+- **`artifact` field in `.boo/agents.yaml`:** each agent entry can declare which fidelity ladder governs its output (`prose`, `outline`, or `foundation`); declaring one injects the fidelity contract for that ladder into the agent's system prompt. The scaffolded template sets it for Outline, Draft, Revise, and Interview.
+- **Fidelity-aware handoffs:** the Collaborate concierge reads the current fidelity from frontmatter before delegating, states it (and any raise target) in every handoff brief, surfaces a component's open gaps as the session agenda, and routes canon-worthy gap answers to the Update specialist. Revise understands "raise to \<level\>" briefs — the one standing authorization to rewrite a section, scoped to the named section and driven by your notes and gap answers.
+
+### Changed
+
+- **Draft and Outline default low:** Draft writes new beats at the component's current fidelity (`scaffold` if unset) — its craft deliberations become decisions to note rather than effects to render until you raise the level. Outline defaults to `sketch`; beat functions, continuity dependencies, and relative weight arrive only when you raise it to `developed`. Interview now stamps `.boo/foundation.md` with `fidelity: drafted` and leaves confirmation to your review.
+
 ## 3.62.0
 
 ### Added
