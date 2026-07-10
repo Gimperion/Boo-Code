@@ -1,0 +1,30 @@
+{
+	"toolbar": {
+		"manuscript": "Manuscript",
+		"openRaw": "Open in text editor",
+		"revise_one": "Revise ({{count}})",
+		"revise_other": "Revise ({{count}})",
+		"revising": "Revising…"
+	},
+	"composer": {
+		"kind": {
+			"comment": "Comment",
+			"rewrite": "Suggest rewrite"
+		},
+		"placeholderComment": "Add a note about this passage…",
+		"placeholderRewrite": "Type the replacement text…",
+		"save": "Save",
+		"cancel": "Cancel"
+	},
+	"panel": {
+		"title": "Annotations",
+		"open": "Open",
+		"sent": "Sent to revise",
+		"orphaned": "Orphaned",
+		"clearSent": "Clear",
+		"rewriteTag": "Rewrite",
+		"edit": "Edit",
+		"delete": "Delete",
+		"empty": "Select a passage in the manuscript to add a comment or suggest a rewrite."
+	}
+}

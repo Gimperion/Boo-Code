@@ -3143,6 +3143,43 @@ export class ClineProvider
 	}
 
 	/**
+	 * Activate the API profile a mode's `model` field names, if any. A blank or
+	 * absent `model` means the task inherits the currently active profile.
+	 * Uses persistModeConfig: false so a per-dispatch override doesn't become
+	 * the mode's pinned profile. Never throws; a missing profile warns and
+	 * falls back to the current profile.
+	 */
+	public async applyModeModelOverride(mode: string): Promise<void> {
+		try {
+			const customModes = await this.customModesManager.getCustomModes()
+			const targetModeConfig = getModeBySlug(mode, customModes)
+			const modelProfileName = targetModeConfig?.model?.trim()
+
+			if (modelProfileName) {
+				const listApiConfig = await this.providerSettingsManager.listConfig()
+				const profile = listApiConfig.find(({ name }) => name === modelProfileName)
+
+				if (profile) {
+					await this.activateProviderProfile({ name: modelProfileName }, { persistModeConfig: false })
+				} else {
+					this.log(
+						`[applyModeModelOverride] Model profile '${modelProfileName}' configured for mode '${mode}' does not exist. Task inherits the current profile.`,
+					)
+					vscode.window.showWarningMessage(
+						`The model profile "${modelProfileName}" configured for the ${mode} agent doesn't exist. Check your API Provider settings. Continuing with the current profile.`,
+					)
+				}
+			}
+		} catch (e) {
+			this.log(
+				`[applyModeModelOverride] Failed to apply model override for mode '${mode}': ${
+					(e as Error)?.message ?? String(e)
+				}`,
+			)
+		}
+	}
+
+	/**
 	 * Delegate parent task and open child task.
 	 *
 	 * - Enforce single-open invariant
@@ -3231,6 +3268,10 @@ export class ClineProvider
 				}`,
 			)
 		}
+
+		// 3.5) Apply the target agent's model override, if it defines one. A blank or
+		//    absent `model` means the child inherits the dispatching agent's profile.
+		await this.applyModeModelOverride(mode)
 
 		// 4) Create child as sole active (parent reference preserved for lineage)
 		// Pass initialStatus: "active" to ensure the child task's historyItem is created

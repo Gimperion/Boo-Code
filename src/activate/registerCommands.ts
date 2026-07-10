@@ -15,6 +15,7 @@ import { importSettingsWithFeedback } from "../core/config/importExport"
 import { MdmService } from "../services/mdm/MdmService"
 import { t } from "../i18n"
 import { initWorkspace, detectWorkspace } from "../services/boo-workspace"
+import { ensureManuscriptEditorAssociation } from "../services/manuscript-viewer/editorAssociation"
 import { registerRipgrepDiagnosticCommand } from "../services/ripgrep/diagnostic"
 
 /**
@@ -39,6 +40,11 @@ let tabPanel: vscode.WebviewPanel | undefined = undefined
  */
 export function getPanel(): vscode.WebviewPanel | vscode.WebviewView | undefined {
 	return tabPanel || sidebarPanel
+}
+
+/** The editor-tab panel specifically (undefined when the chat lives in the sidebar). */
+export function getTabPanel(): vscode.WebviewPanel | undefined {
+	return tabPanel
 }
 
 /**
@@ -229,6 +235,7 @@ const getCommandsMap = ({
 
 		try {
 			await initWorkspace(root, generateDescription, context.extensionUri.fsPath)
+			await ensureManuscriptEditorAssociation()
 			vscode.window.showInformationMessage("Boo Code workspace initialized.")
 			await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(root + "/.boo/style.md"))
 		} catch (error) {
@@ -239,7 +246,11 @@ const getCommandsMap = ({
 	},
 })
 
-export const openClineInNewTab = async ({ context, outputChannel }: Omit<RegisterCommandOptions, "provider">) => {
+export const openClineInNewTab = async ({
+	context,
+	outputChannel,
+	preserveFocus = false,
+}: Omit<RegisterCommandOptions, "provider"> & { preserveFocus?: boolean }) => {
 	// (This example uses webviewProvider activation event which is necessary to
 	// deserialize cached webview, but since we use retainContextWhenHidden, we
 	// don't need to use that event).
@@ -269,11 +280,16 @@ export const openClineInNewTab = async ({ context, outputChannel }: Omit<Registe
 
 	const targetCol = hasVisibleEditors ? Math.max(lastCol + 1, 1) : vscode.ViewColumn.Two
 
-	const newPanel = vscode.window.createWebviewPanel(ClineProvider.tabPanelId, "Roo Code", targetCol, {
-		enableScripts: true,
-		retainContextWhenHidden: true,
-		localResourceRoots: [context.extensionUri],
-	})
+	const newPanel = vscode.window.createWebviewPanel(
+		ClineProvider.tabPanelId,
+		"Roo Code",
+		{ viewColumn: targetCol, preserveFocus },
+		{
+			enableScripts: true,
+			retainContextWhenHidden: true,
+			localResourceRoots: [context.extensionUri],
+		},
+	)
 
 	// Save as tab type panel.
 	setPanel(newPanel, "tab")

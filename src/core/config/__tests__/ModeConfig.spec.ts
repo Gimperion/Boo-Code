@@ -44,6 +44,42 @@ describe("CustomModeSchema", () => {
 			expect(() => validateCustomMode(validMode)).not.toThrow()
 		})
 
+		test("accepts mode with a model profile name", () => {
+			const validMode = {
+				slug: "test",
+				name: "Test Mode",
+				roleDefinition: "Test role definition",
+				model: "Fast Drafter",
+				groups: ["read"] as const,
+			} satisfies ModeConfig
+
+			expect(() => validateCustomMode(validMode)).not.toThrow()
+		})
+
+		test("accepts a blank model key (YAML `model:` parses to null)", () => {
+			const validMode = {
+				slug: "test",
+				name: "Test Mode",
+				roleDefinition: "Test role definition",
+				model: null,
+				groups: ["read"] as const,
+			} satisfies ModeConfig
+
+			expect(() => validateCustomMode(validMode)).not.toThrow()
+		})
+
+		test("rejects a non-string model value", () => {
+			const invalidMode = {
+				slug: "test",
+				name: "Test Mode",
+				roleDefinition: "Test role definition",
+				model: 42,
+				groups: ["read"] as const,
+			}
+
+			expect(() => validateCustomMode(invalidMode)).toThrow(ZodError)
+		})
+
 		test("rejects missing required fields", () => {
 			const invalidModes = [
 				{}, // All fields missing
