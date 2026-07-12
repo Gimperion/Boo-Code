@@ -14,7 +14,9 @@
 		"gapsWaived_one": "{{count}} waived",
 		"gapsWaived_other": "{{count}} waived",
 		"sketch": "Sketch ▸",
-		"develop": "Develop ▸"
+		"develop": "Develop ▸",
+		"collapse": "Collapse project navigator",
+		"expand": "Expand project navigator"
 	},
 	"document": {
 		"emptyBody": "Choose a document from the navigator to read and annotate it, or start a conversation in the rail."

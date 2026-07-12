@@ -77,6 +77,7 @@ const DeskApp = () => {
 	const { items, activeId, resume, openDocument } = useDeskNav()
 	const docTransport = useMemo(createDeskDocTransport, [])
 	const [railTab, setRailTab] = useState<RailTab>("chat")
+	const [navCollapsed, setNavCollapsed] = useState(false)
 	// A composed revise brief lands in the chat rail's composer — surface the
 	// chat tab so the writer sees it (same as a Home action's handleIntent).
 	const handleReviseComposed = useCallback(() => setRailTab("chat"), [])
@@ -104,9 +105,26 @@ const DeskApp = () => {
 
 	return (
 		<div className="flex h-screen bg-ms-page text-ms-ink">
-			<div className="w-56 shrink-0 border-r border-vscode-panel-border">
-				<DeskNavigator items={items} activeId={activeId} onOpen={openDocument} onIntent={handleIntent} />
-			</div>
+			{navCollapsed ? (
+				<div className="flex shrink-0 flex-col items-center border-r border-vscode-panel-border pt-4">
+					<button
+						className="cursor-pointer border-none bg-transparent px-2 text-vscode-descriptionForeground hover:text-ms-ink"
+						title={t("navigator.expand")}
+						onClick={() => setNavCollapsed(false)}>
+						<span className="codicon codicon-chevron-right" />
+					</button>
+				</div>
+			) : (
+				<div className="w-56 shrink-0 border-r border-vscode-panel-border">
+					<DeskNavigator
+						items={items}
+						activeId={activeId}
+						onOpen={openDocument}
+						onIntent={handleIntent}
+						onCollapse={() => setNavCollapsed(true)}
+					/>
+				</div>
+			)}
 
 			<main className="flex min-w-0 flex-1 flex-col">
 				{hasDocument ? (

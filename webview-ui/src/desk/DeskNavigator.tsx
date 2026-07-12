@@ -14,6 +14,8 @@ interface DeskNavigatorProps {
 	onOpen: (id: string) => void
 	/** Drop a pre-composed concierge intent into the chat rail. */
 	onIntent: (text: string) => void
+	/** Collapse the navigator column (the Desk shell owns the collapsed state). */
+	onCollapse: () => void
 }
 
 const KIND_ICONS: Record<DeskNavItem["kind"], string> = {
@@ -28,7 +30,7 @@ const KIND_ICONS: Record<DeskNavItem["kind"], string> = {
  * (unified-workspace doc §2): every row carries fidelity, word count, open
  * gaps, and unresolved notes, and components expand into outline + draft.
  */
-export const DeskNavigator = ({ items, activeId, onOpen, onIntent }: DeskNavigatorProps) => {
+export const DeskNavigator = ({ items, activeId, onOpen, onIntent, onCollapse }: DeskNavigatorProps) => {
 	const { t } = useTranslation("desk")
 
 	const gapTotals = useMemo(
@@ -45,8 +47,16 @@ export const DeskNavigator = ({ items, activeId, onOpen, onIntent }: DeskNavigat
 
 	return (
 		<nav className="flex h-full flex-col overflow-y-auto">
-			<div className="px-4 pb-2 pt-4 text-xs font-semibold uppercase tracking-[0.14em] text-vscode-descriptionForeground">
-				{t("navigator.title")}
+			<div className="flex items-center justify-between px-4 pb-2 pt-4">
+				<span className="text-xs font-semibold uppercase tracking-[0.14em] text-vscode-descriptionForeground">
+					{t("navigator.title")}
+				</span>
+				<button
+					className="cursor-pointer border-none bg-transparent p-0 text-vscode-descriptionForeground hover:text-ms-ink"
+					title={t("navigator.collapse")}
+					onClick={onCollapse}>
+					<span className="codicon codicon-chevron-left" />
+				</button>
 			</div>
 			{items.length === 0 ? (
 				<p className="px-4 text-sm text-vscode-descriptionForeground">{t("navigator.empty")}</p>
