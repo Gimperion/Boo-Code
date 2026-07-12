@@ -7,7 +7,13 @@ import { type ArtifactType, GAP_MARKER_PATTERN, WAIVED_GAP_MARKER_PATTERN } from
 
 import { fileExistsAtPath } from "../../utils/fs"
 import type { DeskNavItem, DeskResumePointer } from "../../shared/booDeskMessages"
-import { discoverComponents, readArtifactFidelity, readManifest, resolvePillars } from "../boo-workspace"
+import {
+	discoverComponents,
+	readArtifactFidelity,
+	readManifest,
+	resolvePillars,
+	syncComponentOrder,
+} from "../boo-workspace"
 import { AnnotationStore, getAnnotationsPathForManuscript } from "../manuscript-annotations/AnnotationStore"
 
 const COMPONENT_OUTLINE = path.join("plans", "outline.md")
@@ -105,7 +111,20 @@ export async function buildNavItems(workspaceRoot: string): Promise<DeskNavItem[
 		items.push(await buildItem(workspaceRoot, outlinePath, { label: "Outline", kind: "outline" }, "outline"))
 	}
 
-	for (const component of await discoverComponents(pillars.components)) {
+	// Components render in the manifest's `components:` reading order; the sync
+	// also persists that list so the writer (or an agent) can reorder it.
+	const discovered = await discoverComponents(pillars.components)
+	const byName = new Map(discovered.map((component) => [component.folderName, component]))
+	const order = await syncComponentOrder(
+		workspaceRoot,
+		discovered.map((component) => component.folderName),
+	)
+
+	for (const name of order) {
+		const component = byName.get(name)
+		if (!component) {
+			continue
+		}
 		const mainPath = path.join(component.folderPath, "main.md")
 		const draft = await buildItem(
 			workspaceRoot,
@@ -116,8 +135,11 @@ export async function buildNavItems(workspaceRoot: string): Promise<DeskNavItem[
 		)
 		items.push(draft)
 
+		// Once the prose is polished, the outline has served its purpose — hide
+		// it from the navigator rather than let a finished component keep
+		// pointing back at scaffolding.
 		const outlineChildPath = path.join(component.folderPath, COMPONENT_OUTLINE)
-		if (await fileExistsAtPath(outlineChildPath)) {
+		if (draft.fidelity !== "polished" && (await fileExistsAtPath(outlineChildPath))) {
 			items.push(
 				await buildItem(
 					workspaceRoot,

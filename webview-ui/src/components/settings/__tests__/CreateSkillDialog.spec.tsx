@@ -1,5 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@/utils/test-utils"
 
+import { modes } from "@roo/modes"
+
 import { vscode } from "@/utils/vscode"
 
 import { CreateSkillDialog } from "../CreateSkillDialog"
@@ -99,10 +101,16 @@ describe("CreateSkillDialog", () => {
 	const mockOnOpenChange = vi.fn()
 	const mockOnSkillCreated = vi.fn()
 
+	// Test-local mode fixtures — the dialog lists getAllModes(customModes), so
+	// these render as selectable modes without depending on which built-in
+	// modes currently exist.
+	const testModeA = { slug: "test-mode-a", name: "Test Mode A" }
+	const testModeB = { slug: "test-mode-b", name: "Test Mode B" }
+
 	beforeEach(() => {
 		vi.clearAllMocks()
 		mockExtensionState = {
-			customModes: [{ slug: "custom-mode", name: "Custom Mode" }],
+			customModes: [testModeA, testModeB],
 		}
 	})
 
@@ -395,11 +403,13 @@ describe("CreateSkillDialog", () => {
 		// Should have "Any mode" checkbox (checked by default)
 		expect(screen.getByTestId("checkbox-create-mode-any")).toBeInTheDocument()
 		expect(screen.getByTestId("checkbox-create-mode-any")).toBeChecked()
-		// Should have built-in mode checkboxes
-		expect(screen.getByTestId("checkbox-create-mode-draft")).toBeInTheDocument()
-		expect(screen.getByTestId("checkbox-create-mode-outline")).toBeInTheDocument()
-		// Should have custom mode checkbox from state
-		expect(screen.getByTestId("checkbox-create-mode-custom-mode")).toBeInTheDocument()
+		// Should have a checkbox for every built-in mode
+		for (const m of modes) {
+			expect(screen.getByTestId(`checkbox-create-mode-${m.slug}`)).toBeInTheDocument()
+		}
+		// Should have custom mode checkboxes from state
+		expect(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`)).toBeInTheDocument()
+		expect(screen.getByTestId(`checkbox-create-mode-${testModeB.slug}`)).toBeInTheDocument()
 	})
 
 	it("unchecks 'Any mode' when a specific mode is selected", () => {
@@ -414,14 +424,14 @@ describe("CreateSkillDialog", () => {
 
 		// Initially "Any mode" is checked
 		expect(screen.getByTestId("checkbox-create-mode-any")).toBeChecked()
-		expect(screen.getByTestId("checkbox-create-mode-draft")).not.toBeChecked()
+		expect(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`)).not.toBeChecked()
 
-		// Click on "Code" mode checkbox
-		fireEvent.click(screen.getByTestId("checkbox-create-mode-draft"))
+		// Click on a specific mode checkbox
+		fireEvent.click(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`))
 
-		// "Any mode" should be unchecked and "Code" should be checked
+		// "Any mode" should be unchecked and the specific mode should be checked
 		expect(screen.getByTestId("checkbox-create-mode-any")).not.toBeChecked()
-		expect(screen.getByTestId("checkbox-create-mode-draft")).toBeChecked()
+		expect(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`)).toBeChecked()
 	})
 
 	it("reverts to 'Any mode' when all specific modes are unchecked", () => {
@@ -435,16 +445,16 @@ describe("CreateSkillDialog", () => {
 		)
 
 		// Select a specific mode
-		fireEvent.click(screen.getByTestId("checkbox-create-mode-draft"))
+		fireEvent.click(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`))
 		expect(screen.getByTestId("checkbox-create-mode-any")).not.toBeChecked()
-		expect(screen.getByTestId("checkbox-create-mode-draft")).toBeChecked()
+		expect(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`)).toBeChecked()
 
 		// Uncheck it
-		fireEvent.click(screen.getByTestId("checkbox-create-mode-draft"))
+		fireEvent.click(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`))
 
 		// Should revert to "Any mode"
 		expect(screen.getByTestId("checkbox-create-mode-any")).toBeChecked()
-		expect(screen.getByTestId("checkbox-create-mode-draft")).not.toBeChecked()
+		expect(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`)).not.toBeChecked()
 	})
 
 	it("sends selected modes when creating skill with specific modes", async () => {
@@ -463,9 +473,9 @@ describe("CreateSkillDialog", () => {
 		fireEvent.change(nameInput, { target: { value: "my-skill" } })
 		fireEvent.change(descInput, { target: { value: "My skill description" } })
 
-		// Select "Code" and "Architect" modes
-		fireEvent.click(screen.getByTestId("checkbox-create-mode-draft"))
-		fireEvent.click(screen.getByTestId("checkbox-create-mode-outline"))
+		// Select two specific modes
+		fireEvent.click(screen.getByTestId(`checkbox-create-mode-${testModeA.slug}`))
+		fireEvent.click(screen.getByTestId(`checkbox-create-mode-${testModeB.slug}`))
 
 		const buttons = screen.getAllByTestId("button")
 		const createButton = buttons.find((btn) => btn.getAttribute("data-variant") === "primary")
@@ -478,7 +488,7 @@ describe("CreateSkillDialog", () => {
 				skillName: "my-skill",
 				source: "project",
 				skillDescription: "My skill description",
-				skillModeSlugs: ["draft", "outline"],
+				skillModeSlugs: [testModeA.slug, testModeB.slug],
 			})
 		})
 	})
