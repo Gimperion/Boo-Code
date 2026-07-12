@@ -1,0 +1,40 @@
+import type { ManuscriptHostMessage, ManuscriptWebviewMessage } from "./manuscriptViewerMessages"
+
+/**
+ * Message protocol for the Desk panel (the unified writing workspace).
+ *
+ * The Desk's single webview channel carries two message families: the chat
+ * protocol (ExtensionMessage/WebviewMessage, unchanged and un-enveloped, so
+ * ClineProvider and the chat app work exactly as they do in the sidebar) and
+ * the Desk's own document/navigation traffic, which is wrapped in a
+ * `type: "booDesk"` envelope so neither side's handlers collide.
+ */
+
+export type DeskNavItemKind = "foundation" | "outline" | "component"
+
+export type DeskNavItem = {
+	/** Stable identity — the artifact path relative to the workspace root. */
+	id: string
+	label: string
+	kind: DeskNavItemKind
+}
+
+/** Host -> webview, nav channel. */
+export type DeskNavHostMessage = {
+	type: "navState"
+	items: DeskNavItem[]
+	activeId?: string
+}
+
+/** Webview -> host, nav channel. */
+export type DeskNavWebviewMessage = { type: "ready" } | { type: "openDocument"; id: string }
+
+/** Host -> webview envelope. */
+export type DeskHostEnvelope =
+	| { type: "booDesk"; channel: "doc"; payload: ManuscriptHostMessage }
+	| { type: "booDesk"; channel: "nav"; payload: DeskNavHostMessage }
+
+/** Webview -> host envelope. */
+export type DeskWebviewEnvelope =
+	| { type: "booDesk"; channel: "doc"; payload: ManuscriptWebviewMessage }
+	| { type: "booDesk"; channel: "nav"; payload: DeskNavWebviewMessage }

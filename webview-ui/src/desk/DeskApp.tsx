@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import type { DeskHostEnvelope, DeskNavItem, DeskWebviewEnvelope } from "@roo/booDeskMessages"
+import type { ManuscriptWebviewMessage } from "@roo/manuscriptViewerMessages"
+
+import { loadTranslations } from "@src/i18n/setup"
+import { vscode } from "@src/utils/vscode"
+import { cn } from "@src/lib/utils"
+
+import ChatApp from "../App"
+import { AnnotationComposer } from "../manuscript-viewer/AnnotationComposer"
+import { AnnotationPanel } from "../manuscript-viewer/AnnotationPanel"
+import { ManuscriptContent } from "../manuscript-viewer/ManuscriptContent"
+import { useManuscriptDoc, type DocTransport } from "../manuscript-viewer/useManuscriptDoc"
+import { DeskNavigator } from "./DeskNavigator"
+
+function postEnvelope(envelope: DeskWebviewEnvelope) {
+	vscode.postMessage(envelope as never)
+}
+
+/** Desk transport: manuscript messages travel inside the doc-channel envelope. */
+function createDeskDocTransport(): DocTransport {
+	return {
+		post: (message: ManuscriptWebviewMessage) =>
+			postEnvelope({ type: "booDesk", channel: "doc", payload: message }),
+		subscribe: (onMessage) => {
+			const handler = (event: MessageEvent<DeskHostEnvelope>) => {
+				const envelope = event.data
+				if (envelope?.type === "booDesk" && envelope.channel === "doc") {
+					onMessage(envelope.payload)
+				}
+			}
+			window.addEventListener("message", handler)
+			return () => window.removeEventListener("message", handler)
+		},
+	}
+}
+
+function useDeskNav() {
+	const [items, setItems] = useState<DeskNavItem[]>([])
+	const [activeId, setActiveId] = useState<string | undefined>()
+
+	useEffect(() => {
+		const handler = (event: MessageEvent<DeskHostEnvelope>) => {
+			const envelope = event.data
+			if (envelope?.type === "booDesk" && envelope.channel === "nav" && envelope.payload.type === "navState") {
+				setItems(envelope.payload.items)
+				setActiveId(envelope.payload.activeId)
+			}
+		}
+		window.addEventListener("message", handler)
+		postEnvelope({ type: "booDesk", channel: "nav", payload: { type: "ready" } })
+		return () => window.removeEventListener("message", handler)
+	}, [])
+
+	const openDocument = useCallback((id: string) => {
+		postEnvelope({ type: "booDesk", channel: "nav", payload: { type: "openDocument", id } })
+	}, [])
+
+	return { items, activeId, openDocument }
+}
+
+type RailTab = "chat" | "annotations"
+
+/**
+ * The Desk — the unified writing workspace (planning/2026-07-11-unified-workspace.md):
+ * navigator | document | conversation rail, in one editor-area webview. The rail
+ * hosts the full chat app; Phase A tabs it with the annotation list.
+ */
+const DeskApp = () => {
+	const { t } = useTranslation("desk")
+	const { t: tManuscript } = useTranslation("manuscriptViewer")
+	const { items, activeId, openDocument } = useDeskNav()
+	const docTransport = useMemo(createDeskDocTransport, [])
+	const doc = useManuscriptDoc(docTransport)
+	const [railTab, setRailTab] = useState<RailTab>("chat")
+
+	useEffect(() => {
+		loadTranslations()
+	}, [])
+
+	// Leaving a document invalidates any in-progress annotation composer.
+	// (setComposer is a useState setter, so this only fires on activeId changes.)
+	const { setComposer } = doc
+	useEffect(() => {
+		setComposer(undefined)
+	}, [activeId, setComposer])
+
+	const hasDocument = activeId !== undefined && doc.text.length > 0
+
+	return (
+		<div className="flex h-screen bg-ms-page text-ms-ink">
+			<div className="w-56 shrink-0 border-r border-vscode-panel-border">
+				<DeskNavigator items={items} activeId={activeId} onOpen={openDocument} />
+			</div>
+
+			<main className="flex min-w-0 flex-1 flex-col">
+				{hasDocument ? (
+					<>
+						<header className="flex items-center justify-between border-b border-vscode-panel-border px-6 py-3">
+							<span className="font-manuscript text-lg">{doc.componentName}</span>
+							<div className="flex items-center gap-2">
+								<button
+									className="cursor-pointer rounded-none border border-vscode-panel-border bg-transparent px-3 py-1 text-xs uppercase tracking-[0.08em] text-vscode-descriptionForeground hover:text-ms-ink"
+									onClick={doc.handleOpenRaw}>
+									{tManuscript("toolbar.openRaw")}
+								</button>
+								<button
+									className="cursor-pointer rounded-none border border-ms-accent bg-ms-accent px-4 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-white disabled:cursor-default disabled:opacity-40"
+									disabled={doc.openAnnotations.length === 0 || doc.reviseBusy}
+									onClick={doc.handleRevise}>
+									{doc.reviseBusy
+										? tManuscript("toolbar.revising")
+										: tManuscript("toolbar.revise", { count: doc.openAnnotations.length })}
+								</button>
+							</div>
+						</header>
+						<div ref={doc.contentRef} className="min-h-0 flex-1 overflow-y-auto">
+							<ManuscriptContent
+								blocks={doc.blocks}
+								annotations={doc.annotations}
+								activeAnnotationId={doc.activeAnnotationId}
+								onSelect={doc.handleSelect}
+								onHighlightClick={doc.handleJumpTo}
+							/>
+						</div>
+					</>
+				) : (
+					<div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center">
+						<span className="font-manuscript text-xl">{t("document.emptyTitle")}</span>
+						<p className="max-w-md text-sm text-vscode-descriptionForeground">{t("document.emptyBody")}</p>
+					</div>
+				)}
+			</main>
+
+			<aside className="flex w-96 shrink-0 flex-col border-l border-vscode-panel-border">
+				<div className="flex shrink-0 border-b border-vscode-panel-border">
+					{(["chat", "annotations"] as const).map((tab) => (
+						<button
+							key={tab}
+							className={cn(
+								"flex-1 cursor-pointer border-none bg-transparent py-2 text-xs font-semibold uppercase tracking-[0.08em]",
+								railTab === tab ? "text-ms-ink" : "text-vscode-descriptionForeground hover:text-ms-ink",
+							)}
+							onClick={() => setRailTab(tab)}>
+							{t(`rail.${tab}`)}
+							{tab === "annotations" && doc.openAnnotations.length > 0 && (
+								<span className="ml-1">({doc.openAnnotations.length})</span>
+							)}
+						</button>
+					))}
+				</div>
+				{/* transform-gpu makes this the containing block for ChatView's
+				    fixed-position root, confining the chat app to the rail. Kept
+				    mounted while hidden so the conversation survives tab switches. */}
+				<div
+					className={cn(
+						"relative min-h-0 flex-1 transform-gpu overflow-hidden",
+						railTab !== "chat" && "hidden",
+					)}>
+					<ChatApp />
+				</div>
+				<div className={cn("min-h-0 flex-1 overflow-y-auto", railTab !== "annotations" && "hidden")}>
+					<AnnotationPanel
+						annotations={doc.annotations}
+						activeAnnotationId={doc.activeAnnotationId}
+						onJumpTo={(id) => {
+							setRailTab("annotations")
+							doc.handleJumpTo(id)
+						}}
+						onEdit={doc.handleEditAnnotation}
+						onDelete={doc.handleDeleteAnnotation}
+						onClearSent={doc.handleClearSent}
+					/>
+				</div>
+			</aside>
+
+			{doc.composer && (
+				<AnnotationComposer
+					captured={doc.composer.captured}
+					existing={doc.composer.existing}
+					anchorRect={doc.composer.anchorRect}
+					onSave={doc.handleSaveAnnotation}
+					onCancel={() => doc.setComposer(undefined)}
+				/>
+			)}
+		</div>
+	)
+}
+
+export default DeskApp

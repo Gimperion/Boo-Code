@@ -1,20 +1,15 @@
-import * as path from "path"
-
 import * as vscode from "vscode"
 
-import { AnnotationStore, getAnnotationsPathForManuscript } from "../manuscript-annotations/AnnotationStore"
-import { reanchorAnnotations } from "../manuscript-annotations/anchoring"
-import type { ManuscriptHostMessage, ManuscriptWebviewMessage } from "../../shared/manuscriptViewerMessages"
+import type { ManuscriptWebviewMessage } from "../../shared/manuscriptViewerMessages"
 
+import { DocumentSession } from "./DocumentSession"
 import { getManuscriptHtml } from "./getManuscriptHtml"
-import { dispatchRevise } from "./reviseFlow"
-
-const DOC_CHANGE_DEBOUNCE_MS = 300
 
 /**
  * Custom editor that renders a Boo component's main.md as annotatable prose.
  * Review-only: prose edits happen in the text editor or via the revise agent;
  * this surface reads the document and reads/writes the annotations sidecar.
+ * All per-document behavior lives in DocumentSession (shared with the Desk).
  */
 export class ManuscriptEditorProvider implements vscode.CustomTextEditorProvider {
 	public static readonly viewType = "boo-code.manuscriptViewer"
@@ -37,10 +32,6 @@ export class ManuscriptEditorProvider implements vscode.CustomTextEditorProvider
 		webviewPanel: vscode.WebviewPanel,
 		_token: vscode.CancellationToken,
 	): Promise<void> {
-		const sidecarPath = getAnnotationsPathForManuscript(document.uri.fsPath)
-		const store = new AnnotationStore(sidecarPath)
-		const componentName = path.basename(path.dirname(document.uri.fsPath))
-
 		webviewPanel.webview.options = {
 			enableScripts: true,
 			localResourceRoots: [this.context.extensionUri],
@@ -51,94 +42,26 @@ export class ManuscriptEditorProvider implements vscode.CustomTextEditorProvider
 			this.context.extensionMode,
 		)
 
-		const postMessage = (message: ManuscriptHostMessage) => webviewPanel.webview.postMessage(message)
-
-		const postState = async () => {
-			const file = await store.load()
-			postMessage({
-				type: "manuscriptState",
-				text: document.getText(),
-				annotations: reanchorAnnotations(document.getText(), file.annotations),
-				componentName,
-			})
-		}
-
-		let refreshTimer: NodeJS.Timeout | undefined
-		const scheduleRefresh = () => {
-			if (refreshTimer) {
-				clearTimeout(refreshTimer)
-			}
-			refreshTimer = setTimeout(() => void postState(), DOC_CHANGE_DEBOUNCE_MS)
-		}
-
-		const docChangeSubscription = vscode.workspace.onDidChangeTextDocument((event) => {
-			if (event.document.uri.toString() === document.uri.toString()) {
-				scheduleRefresh()
-			}
+		const session = new DocumentSession({
+			document,
+			postMessage: (message) => webviewPanel.webview.postMessage(message),
+			openRaw: async () => {
+				await vscode.commands.executeCommand(
+					"vscode.openWith",
+					document.uri,
+					"default",
+					webviewPanel.viewColumn,
+				)
+			},
 		})
 
-		// External changes to the sidecar (git checkout, another window, an agent).
-		const sidecarWatcher = vscode.workspace.createFileSystemWatcher(
-			new vscode.RelativePattern(path.dirname(sidecarPath), path.basename(sidecarPath)),
-		)
-		sidecarWatcher.onDidChange(scheduleRefresh)
-		sidecarWatcher.onDidCreate(scheduleRefresh)
-		sidecarWatcher.onDidDelete(scheduleRefresh)
-
-		const messageSubscription = webviewPanel.webview.onDidReceiveMessage(
-			async (message: ManuscriptWebviewMessage) => {
-				switch (message.type) {
-					case "ready":
-						await postState()
-						break
-					case "saveAnnotation":
-						await store.upsert(message.annotation)
-						await postState()
-						break
-					case "deleteAnnotation":
-						await store.delete(message.id)
-						await postState()
-						break
-					case "clearSent":
-						await store.clearSent()
-						await postState()
-						break
-					case "openRaw":
-						await vscode.commands.executeCommand(
-							"vscode.openWith",
-							document.uri,
-							"default",
-							webviewPanel.viewColumn,
-						)
-						break
-					case "revise":
-						try {
-							const taskId = await dispatchRevise({
-								document,
-								store,
-								componentName,
-								annotationIds: message.annotationIds,
-								instructions: message.instructions,
-							})
-							postMessage({ type: "reviseStarted", taskId })
-							await postState()
-						} catch (error) {
-							const errorMessage = error instanceof Error ? error.message : String(error)
-							postMessage({ type: "reviseError", message: errorMessage })
-							vscode.window.showErrorMessage(`Boo Code: revise failed — ${errorMessage}`)
-						}
-						break
-				}
-			},
+		const messageSubscription = webviewPanel.webview.onDidReceiveMessage((message: ManuscriptWebviewMessage) =>
+			session.handleMessage(message),
 		)
 
 		webviewPanel.onDidDispose(() => {
-			if (refreshTimer) {
-				clearTimeout(refreshTimer)
-			}
-			docChangeSubscription.dispose()
-			sidecarWatcher.dispose()
 			messageSubscription.dispose()
+			session.dispose()
 		})
 	}
 }

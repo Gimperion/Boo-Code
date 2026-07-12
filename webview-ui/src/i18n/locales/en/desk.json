@@ -1,0 +1,14 @@
+{
+	"navigator": {
+		"title": "Project",
+		"empty": "No documents found in this workspace yet."
+	},
+	"document": {
+		"emptyTitle": "Your desk",
+		"emptyBody": "Choose a document from the navigator to read and annotate it, or start a conversation in the rail."
+	},
+	"rail": {
+		"chat": "Chat",
+		"annotations": "Annotations"
+	}
+}

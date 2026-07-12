@@ -1,0 +1,200 @@
+import * as path from "path"
+
+import * as vscode from "vscode"
+
+import { ClineProvider } from "../../core/webview/ClineProvider"
+import { ContextProxy } from "../../core/config/ContextProxy"
+import { MdmService } from "../mdm/MdmService"
+import type { DeskHostEnvelope, DeskNavItem, DeskWebviewEnvelope } from "../../shared/booDeskMessages"
+import type { ManuscriptHostMessage } from "../../shared/manuscriptViewerMessages"
+import { DocumentSession } from "../manuscript-viewer/DocumentSession"
+import { getBooAppHtml } from "../manuscript-viewer/getManuscriptHtml"
+
+import { buildNavItems } from "./deskNav"
+
+/**
+ * The Desk — the unified writing workspace: one editor-area webview panel
+ * with a navigator, a manuscript-rendered document region, and a
+ * conversation rail hosting the full chat app.
+ *
+ * The panel's single message channel carries the chat protocol un-enveloped
+ * (ClineProvider attaches to this panel exactly as it does to the popout tab)
+ * plus Desk doc/nav traffic wrapped in `type: "booDesk"` envelopes — the chat
+ * handler's default case ignores those, and this class ignores everything else.
+ */
+export class BooDeskPanel {
+	public static readonly viewType = "boo-code.desk"
+	private static current: BooDeskPanel | undefined
+
+	private session: DocumentSession | undefined
+	private navItems: DeskNavItem[] = []
+	private activeId: string | undefined
+
+	public static async createOrShow(
+		context: vscode.ExtensionContext,
+		outputChannel: vscode.OutputChannel,
+	): Promise<BooDeskPanel | undefined> {
+		if (BooDeskPanel.current) {
+			BooDeskPanel.current.panel.reveal(undefined, true)
+			return BooDeskPanel.current
+		}
+
+		const hasVisibleEditors = vscode.window.visibleTextEditors.length > 0
+		const lastCol = Math.max(...vscode.window.visibleTextEditors.map((editor) => editor.viewColumn || 0), 0)
+		const targetCol = hasVisibleEditors ? Math.max(lastCol + 1, 1) : vscode.ViewColumn.One
+
+		const panel = vscode.window.createWebviewPanel(
+			BooDeskPanel.viewType,
+			"Boo — Desk",
+			{ viewColumn: targetCol, preserveFocus: true },
+			{
+				enableScripts: true,
+				retainContextWhenHidden: true,
+				localResourceRoots: [context.extensionUri],
+			},
+		)
+		panel.iconPath = {
+			light: vscode.Uri.joinPath(context.extensionUri, "assets", "icons", "panel_light.png"),
+			dark: vscode.Uri.joinPath(context.extensionUri, "assets", "icons", "panel_dark.png"),
+		}
+
+		const desk = await BooDeskPanel.attach(panel, context, outputChannel)
+
+		// Lock the group so opening files from the explorer doesn't cover the Desk.
+		await vscode.commands.executeCommand("workbench.action.lockEditorGroup")
+
+		return desk
+	}
+
+	/** Re-attach to a panel VS Code restored on window reload. */
+	public static async revive(
+		panel: vscode.WebviewPanel,
+		context: vscode.ExtensionContext,
+		outputChannel: vscode.OutputChannel,
+	): Promise<void> {
+		if (BooDeskPanel.current) {
+			panel.dispose()
+			return
+		}
+		await BooDeskPanel.attach(panel, context, outputChannel)
+	}
+
+	private static async attach(
+		panel: vscode.WebviewPanel,
+		context: vscode.ExtensionContext,
+		outputChannel: vscode.OutputChannel,
+	): Promise<BooDeskPanel> {
+		const contextProxy = await ContextProxy.getInstance(context)
+
+		let mdmService: MdmService | undefined
+		try {
+			mdmService = MdmService.getInstance()
+		} catch {
+			mdmService = undefined
+		}
+
+		const chatProvider = new ClineProvider(context, outputChannel, "editor", contextProxy, mdmService)
+		// resolveWebviewView installs the chat message listener and sets the
+		// default (chat) HTML shell; swap the shell to the desk app afterwards —
+		// same bundle, routed by data-boo-app. The listener survives the swap.
+		await chatProvider.resolveWebviewView(panel)
+		panel.webview.html = getBooAppHtml(panel.webview, context.extensionUri, context.extensionMode, "desk", "Desk")
+
+		const desk = new BooDeskPanel(panel, context)
+		BooDeskPanel.current = desk
+		return desk
+	}
+
+	private constructor(
+		private readonly panel: vscode.WebviewPanel,
+		private readonly context: vscode.ExtensionContext,
+	) {
+		panel.webview.onDidReceiveMessage((message: unknown) => void this.onMessage(message))
+		panel.onDidDispose(() => {
+			this.session?.dispose()
+			this.session = undefined
+			if (BooDeskPanel.current === this) {
+				BooDeskPanel.current = undefined
+			}
+		})
+	}
+
+	private get workspaceRoot(): string | undefined {
+		return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+	}
+
+	private async onMessage(message: unknown): Promise<void> {
+		const envelope = message as DeskWebviewEnvelope
+		if (!envelope || envelope.type !== "booDesk") {
+			return
+		}
+		if (envelope.channel === "nav") {
+			switch (envelope.payload.type) {
+				case "ready":
+					await this.refreshNav()
+					await this.session?.postState()
+					break
+				case "openDocument":
+					await this.openDocument(envelope.payload.id)
+					break
+			}
+		} else if (envelope.channel === "doc") {
+			await this.session?.handleMessage(envelope.payload)
+		}
+	}
+
+	private postEnvelope(envelope: DeskHostEnvelope): void {
+		void this.panel.webview.postMessage(envelope)
+	}
+
+	private async refreshNav(): Promise<void> {
+		const root = this.workspaceRoot
+		if (!root) {
+			return
+		}
+		this.navItems = await buildNavItems(root)
+		this.postEnvelope({
+			type: "booDesk",
+			channel: "nav",
+			payload: { type: "navState", items: this.navItems, activeId: this.activeId },
+		})
+	}
+
+	private async openDocument(id: string): Promise<void> {
+		const root = this.workspaceRoot
+		const item = this.navItems.find((navItem) => navItem.id === id)
+		if (!root || !item) {
+			return
+		}
+
+		this.session?.dispose()
+		this.session = undefined
+
+		const document = await vscode.workspace.openTextDocument(path.join(root, item.id))
+		this.session = new DocumentSession({
+			document,
+			displayName: item.label,
+			postMessage: (docMessage: ManuscriptHostMessage) =>
+				this.postEnvelope({ type: "booDesk", channel: "doc", payload: docMessage }),
+			openRaw: async () => {
+				await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: false })
+			},
+		})
+
+		this.activeId = id
+		await this.refreshNav()
+		await this.session.postState()
+	}
+}
+
+/** Restores the Desk when VS Code reopens a window that had one. */
+export function registerDeskSerializer(
+	context: vscode.ExtensionContext,
+	outputChannel: vscode.OutputChannel,
+): vscode.Disposable {
+	return vscode.window.registerWebviewPanelSerializer(BooDeskPanel.viewType, {
+		deserializeWebviewPanel: async (panel: vscode.WebviewPanel) => {
+			await BooDeskPanel.revive(panel, context, outputChannel)
+		},
+	})
+}

@@ -53,8 +53,9 @@ import { initZooCodeAuth } from "./services/zoo-code-auth"
 import { detectWorkspace, ensureAgentsFile } from "./services/boo-workspace"
 import { ManuscriptEditorProvider } from "./services/manuscript-viewer/ManuscriptEditorProvider"
 import { ensureManuscriptEditorAssociation } from "./services/manuscript-viewer/editorAssociation"
-import { openClineInNewTab, getTabPanel } from "./activate/registerCommands"
+import { getTabPanel } from "./activate/registerCommands"
 import { shouldAutoOpenEditorTab } from "./activate/shouldAutoOpenEditorTab"
+import { BooDeskPanel, registerDeskSerializer } from "./services/boo-desk/BooDeskPanel"
 
 /**
  * Built using https://github.com/microsoft/vscode-webview-ui-toolkit
@@ -380,13 +381,15 @@ export async function activate(context: vscode.ExtensionContext) {
 		// Default components/*/main.md to the manuscript viewer in this workspace.
 		await ensureManuscriptEditorAssociation()
 
-		// Open the chat in an editor tab by default (boo-code.defaultView).
+		// The Desk (unified workspace panel) restores across reloads and opens
+		// by default (boo-code.defaultView), replacing the chat editor tab.
+		context.subscriptions.push(registerDeskSerializer(context, outputChannel))
 		const defaultView = vscode.workspace.getConfiguration(Package.name).get<string>("defaultView", "editor")
 		if (shouldAutoOpenEditorTab(defaultView, workspaceState, getTabPanel() !== undefined)) {
 			try {
-				await openClineInNewTab({ context, outputChannel, preserveFocus: true })
+				await BooDeskPanel.createOrShow(context, outputChannel)
 			} catch (error) {
-				outputChannel.appendLine(`[BooWorkspace] Failed to auto-open editor tab: ${error}`)
+				outputChannel.appendLine(`[BooWorkspace] Failed to auto-open the Desk: ${error}`)
 			}
 		}
 	}
