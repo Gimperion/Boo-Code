@@ -12,11 +12,35 @@
 		"gapsOpen_one": "{{count}} open",
 		"gapsOpen_other": "{{count}} open",
 		"gapsWaived_one": "{{count}} waived",
-		"gapsWaived_other": "{{count}} waived"
+		"gapsWaived_other": "{{count}} waived",
+		"sketch": "Sketch ▸",
+		"develop": "Develop ▸"
 	},
 	"document": {
-		"emptyTitle": "Your desk",
 		"emptyBody": "Choose a document from the navigator to read and annotate it, or start a conversation in the rail."
+	},
+	"home": {
+		"title": "Your desk",
+		"subtitle": "Here's where the work left off. Start the next move, or pick a document from the navigator.",
+		"nextMove": "Next",
+		"start": "Start",
+		"alsoWaiting": "Also waiting",
+		"actions": {
+			"interview": "Start with an interview to build your foundation",
+			"sketchStructure": "Sketch the project's structure",
+			"developFromNotes_one": "Develop {{label}} from your {{count}} note",
+			"developFromNotes_other": "Develop {{label}} from your {{count}} notes",
+			"resume": "Pick up where you left off on {{label}}",
+			"sketchComponent": "Sketch {{label}}"
+		},
+		"intents": {
+			"interview": "Let's start with an interview — help me build the foundation for this project.",
+			"sketchStructure": "Let's sketch the project outline — a first pass at the overall structure.",
+			"developFromNotes_one": "Let's develop {{label}} from the {{count}} open note I've left on it.",
+			"developFromNotes_other": "Let's develop {{label}} from the {{count}} open notes I've left on it.",
+			"resume": "Let's pick up where we left off on {{label}} — check your latest session notes for where we were.",
+			"sketchComponent": "Let's sketch {{label}} — write its first scaffold."
+		}
 	},
 	"rail": {
 		"chat": "Chat",

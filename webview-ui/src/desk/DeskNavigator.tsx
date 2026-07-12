@@ -5,10 +5,15 @@ import type { DeskNavItem } from "@roo/booDeskMessages"
 
 import { cn } from "@src/lib/utils"
 
+import type { DeskAction } from "./deriveActions"
+import { intentText } from "./intents"
+
 interface DeskNavigatorProps {
 	items: DeskNavItem[]
 	activeId?: string
 	onOpen: (id: string) => void
+	/** Drop a pre-composed concierge intent into the chat rail. */
+	onIntent: (text: string) => void
 }
 
 const KIND_ICONS: Record<DeskNavItem["kind"], string> = {
@@ -23,7 +28,7 @@ const KIND_ICONS: Record<DeskNavItem["kind"], string> = {
  * (unified-workspace doc §2): every row carries fidelity, word count, open
  * gaps, and unresolved notes, and components expand into outline + draft.
  */
-export const DeskNavigator = ({ items, activeId, onOpen }: DeskNavigatorProps) => {
+export const DeskNavigator = ({ items, activeId, onOpen, onIntent }: DeskNavigatorProps) => {
 	const { t } = useTranslation("desk")
 
 	const gapTotals = useMemo(
@@ -48,7 +53,13 @@ export const DeskNavigator = ({ items, activeId, onOpen }: DeskNavigatorProps) =
 			) : (
 				<ul>
 					{items.map((item) => (
-						<NavRow key={item.id} item={item} active={item.id === activeId} onOpen={onOpen} />
+						<NavRow
+							key={item.id}
+							item={item}
+							active={item.id === activeId}
+							onOpen={onOpen}
+							onIntent={onIntent}
+						/>
 					))}
 				</ul>
 			)}
@@ -63,8 +74,33 @@ export const DeskNavigator = ({ items, activeId, onOpen }: DeskNavigatorProps) =
 	)
 }
 
-const NavRow = ({ item, active, onOpen }: { item: DeskNavItem; active: boolean; onOpen: (id: string) => void }) => {
+/** The vision doc's per-row state-derived action ("Sketch ▸" / "Develop ▸"). */
+function rowAction(item: DeskNavItem): DeskAction | undefined {
+	if (item.kind !== "component") {
+		return undefined
+	}
+	if (item.missing) {
+		return { kind: "sketchComponent", id: item.id, label: item.label }
+	}
+	if ((item.openNotes ?? 0) > 0) {
+		return { kind: "developFromNotes", id: item.id, label: item.label, noteCount: item.openNotes ?? 0 }
+	}
+	return undefined
+}
+
+const NavRow = ({
+	item,
+	active,
+	onOpen,
+	onIntent,
+}: {
+	item: DeskNavItem
+	active: boolean
+	onOpen: (id: string) => void
+	onIntent: (text: string) => void
+}) => {
 	const { t } = useTranslation("desk")
+	const action = rowAction(item)
 
 	const meta = [
 		item.wordCount !== undefined && t("navigator.words", { count: item.wordCount }),
@@ -73,15 +109,14 @@ const NavRow = ({ item, active, onOpen }: { item: DeskNavItem; active: boolean; 
 	].filter((part): part is string => typeof part === "string")
 
 	return (
-		<li>
+		<li className={cn("flex items-stretch", active && "bg-vscode-list-activeSelectionBackground")}>
 			<button
 				className={cn(
-					"flex w-full items-start gap-2 border-none bg-transparent px-4 py-1.5 text-left text-sm text-ms-ink",
+					"flex min-w-0 flex-1 items-start gap-2 border-none bg-transparent px-4 py-1.5 text-left text-sm text-ms-ink",
 					item.kind === "componentOutline" && "pl-9",
 					item.missing
 						? "cursor-default text-vscode-descriptionForeground"
 						: "cursor-pointer hover:bg-vscode-list-hoverBackground",
-					active && "bg-vscode-list-activeSelectionBackground",
 				)}
 				disabled={item.missing}
 				onClick={() => onOpen(item.id)}>
@@ -106,6 +141,13 @@ const NavRow = ({ item, active, onOpen }: { item: DeskNavItem; active: boolean; 
 					)}
 				</span>
 			</button>
+			{action && (
+				<button
+					className="shrink-0 cursor-pointer self-center border-none bg-transparent px-3 py-1 text-xs text-ms-accent hover:underline"
+					onClick={() => onIntent(intentText(t, action))}>
+					{action.kind === "sketchComponent" ? t("navigator.sketch") : t("navigator.develop")}
+				</button>
+			)}
 		</li>
 	)
 }

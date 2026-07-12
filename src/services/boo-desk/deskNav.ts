@@ -6,7 +6,7 @@ import matter from "gray-matter"
 import { type ArtifactType, GAP_MARKER_PATTERN, WAIVED_GAP_MARKER_PATTERN } from "@roo-code/types"
 
 import { fileExistsAtPath } from "../../utils/fs"
-import type { DeskNavItem } from "../../shared/booDeskMessages"
+import type { DeskNavItem, DeskResumePointer } from "../../shared/booDeskMessages"
 import { discoverComponents, readArtifactFidelity, readManifest, resolvePillars } from "../boo-workspace"
 import { AnnotationStore, getAnnotationsPathForManuscript } from "../manuscript-annotations/AnnotationStore"
 
@@ -130,4 +130,46 @@ export async function buildNavItems(workspaceRoot: string): Promise<DeskNavItem[
 	}
 
 	return items
+}
+
+/**
+ * "Next move" resume pointer (vision doc §6): the component whose concierge
+ * session notes (`plans/plan-collaborate-<N>.md`) were modified most recently.
+ * Undefined when no component has session notes yet.
+ */
+export async function findResumePointer(
+	workspaceRoot: string,
+	items: DeskNavItem[],
+): Promise<DeskResumePointer | undefined> {
+	let latest: { pointer: DeskResumePointer; mtimeMs: number } | undefined
+
+	for (const item of items) {
+		if (item.kind !== "component") {
+			continue
+		}
+		const plansDir = path.join(workspaceRoot, path.dirname(item.id), "plans")
+
+		let entries: string[]
+		try {
+			entries = await fs.readdir(plansDir)
+		} catch {
+			continue
+		}
+
+		for (const entry of entries) {
+			if (!/^plan-collaborate-.*\.md$/.test(entry)) {
+				continue
+			}
+			try {
+				const stat = await fs.stat(path.join(plansDir, entry))
+				if (!latest || stat.mtimeMs > latest.mtimeMs) {
+					latest = { pointer: { id: item.id, label: item.label }, mtimeMs: stat.mtimeMs }
+				}
+			} catch {
+				// Raced with a delete — skip.
+			}
+		}
+	}
+
+	return latest?.pointer
 }

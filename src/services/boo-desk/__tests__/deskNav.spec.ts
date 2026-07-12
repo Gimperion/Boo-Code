@@ -2,7 +2,7 @@ import * as fs from "fs/promises"
 import * as os from "os"
 import * as path from "path"
 
-import { buildNavItems } from "../deskNav"
+import { buildNavItems, findResumePointer } from "../deskNav"
 
 describe("buildNavItems", () => {
 	let root: string
@@ -116,5 +116,46 @@ describe("buildNavItems", () => {
 	it("returns no rows for an empty workspace", async () => {
 		const items = await buildNavItems(root)
 		expect(items).toEqual([])
+	})
+})
+
+describe("findResumePointer", () => {
+	let root: string
+
+	beforeEach(async () => {
+		root = await fs.mkdtemp(path.join(os.tmpdir(), "boo-desk-resume-"))
+	})
+
+	afterEach(async () => {
+		await fs.rm(root, { recursive: true, force: true })
+	})
+
+	it("points at the component whose collaborate session notes are freshest", async () => {
+		for (const name of ["01-shore", "02-court"]) {
+			await fs.mkdir(path.join(root, "components", name, "plans"), { recursive: true })
+		}
+		const older = path.join(root, "components", "01-shore", "plans", "plan-collaborate-1.md")
+		const newer = path.join(root, "components", "02-court", "plans", "plan-collaborate-3.md")
+		await fs.writeFile(older, "notes\n")
+		await fs.writeFile(newer, "notes\n")
+		await fs.utimes(older, new Date("2026-07-01"), new Date("2026-07-01"))
+		await fs.utimes(newer, new Date("2026-07-10"), new Date("2026-07-10"))
+
+		const items = [
+			{ id: path.join("components", "01-shore", "main.md"), label: "01-shore", kind: "component" as const },
+			{ id: path.join("components", "02-court", "main.md"), label: "02-court", kind: "component" as const },
+		]
+
+		expect(await findResumePointer(root, items)).toEqual({
+			id: path.join("components", "02-court", "main.md"),
+			label: "02-court",
+		})
+	})
+
+	it("is undefined when no component has session notes", async () => {
+		const items = [
+			{ id: path.join("components", "01-shore", "main.md"), label: "01-shore", kind: "component" as const },
+		]
+		expect(await findResumePointer(root, items)).toBeUndefined()
 	})
 })

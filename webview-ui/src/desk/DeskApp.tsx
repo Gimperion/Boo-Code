@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { DeskHostEnvelope, DeskNavItem, DeskWebviewEnvelope } from "@roo/booDeskMessages"
+import type { DeskHostEnvelope, DeskNavItem, DeskResumePointer, DeskWebviewEnvelope } from "@roo/booDeskMessages"
 import type { ManuscriptWebviewMessage } from "@roo/manuscriptViewerMessages"
 
 import { loadTranslations } from "@src/i18n/setup"
@@ -13,6 +13,7 @@ import { AnnotationComposer } from "../manuscript-viewer/AnnotationComposer"
 import { AnnotationPanel } from "../manuscript-viewer/AnnotationPanel"
 import { ManuscriptContent } from "../manuscript-viewer/ManuscriptContent"
 import { useManuscriptDoc, type DocTransport } from "../manuscript-viewer/useManuscriptDoc"
+import { DeskHome } from "./DeskHome"
 import { DeskNavigator } from "./DeskNavigator"
 
 function postEnvelope(envelope: DeskWebviewEnvelope) {
@@ -40,6 +41,7 @@ function createDeskDocTransport(): DocTransport {
 function useDeskNav() {
 	const [items, setItems] = useState<DeskNavItem[]>([])
 	const [activeId, setActiveId] = useState<string | undefined>()
+	const [resume, setResume] = useState<DeskResumePointer | undefined>()
 
 	useEffect(() => {
 		const handler = (event: MessageEvent<DeskHostEnvelope>) => {
@@ -47,6 +49,7 @@ function useDeskNav() {
 			if (envelope?.type === "booDesk" && envelope.channel === "nav" && envelope.payload.type === "navState") {
 				setItems(envelope.payload.items)
 				setActiveId(envelope.payload.activeId)
+				setResume(envelope.payload.resume)
 			}
 		}
 		window.addEventListener("message", handler)
@@ -58,7 +61,7 @@ function useDeskNav() {
 		postEnvelope({ type: "booDesk", channel: "nav", payload: { type: "openDocument", id } })
 	}, [])
 
-	return { items, activeId, openDocument }
+	return { items, activeId, resume, openDocument }
 }
 
 type RailTab = "chat" | "annotations"
@@ -71,10 +74,17 @@ type RailTab = "chat" | "annotations"
 const DeskApp = () => {
 	const { t } = useTranslation("desk")
 	const { t: tManuscript } = useTranslation("manuscriptViewer")
-	const { items, activeId, openDocument } = useDeskNav()
+	const { items, activeId, resume, openDocument } = useDeskNav()
 	const docTransport = useMemo(createDeskDocTransport, [])
 	const doc = useManuscriptDoc(docTransport)
 	const [railTab, setRailTab] = useState<RailTab>("chat")
+
+	// An action button pre-composed a concierge intent: surface the chat tab
+	// and ask the host to drop the text into the (editable) chat box.
+	const handleIntent = useCallback((text: string) => {
+		setRailTab("chat")
+		postEnvelope({ type: "booDesk", channel: "nav", payload: { type: "composeIntent", text } })
+	}, [])
 
 	useEffect(() => {
 		loadTranslations()
@@ -92,7 +102,7 @@ const DeskApp = () => {
 	return (
 		<div className="flex h-screen bg-ms-page text-ms-ink">
 			<div className="w-56 shrink-0 border-r border-vscode-panel-border">
-				<DeskNavigator items={items} activeId={activeId} onOpen={openDocument} />
+				<DeskNavigator items={items} activeId={activeId} onOpen={openDocument} onIntent={handleIntent} />
 			</div>
 
 			<main className="flex min-w-0 flex-1 flex-col">
@@ -128,10 +138,7 @@ const DeskApp = () => {
 						</div>
 					</>
 				) : (
-					<div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center">
-						<span className="font-manuscript text-xl">{t("document.emptyTitle")}</span>
-						<p className="max-w-md text-sm text-vscode-descriptionForeground">{t("document.emptyBody")}</p>
-					</div>
+					<DeskHome items={items} resume={resume} onIntent={handleIntent} />
 				)}
 			</main>
 

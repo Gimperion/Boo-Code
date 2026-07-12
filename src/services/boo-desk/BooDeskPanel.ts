@@ -10,7 +10,7 @@ import type { ManuscriptHostMessage } from "../../shared/manuscriptViewerMessage
 import { DocumentSession } from "../manuscript-viewer/DocumentSession"
 import { getBooAppHtml } from "../manuscript-viewer/getManuscriptHtml"
 
-import { buildNavItems } from "./deskNav"
+import { buildNavItems, findResumePointer } from "./deskNav"
 
 const NAV_REFRESH_DEBOUNCE_MS = 500
 
@@ -164,6 +164,9 @@ export class BooDeskPanel {
 				case "openDocument":
 					await this.openDocument(envelope.payload.id)
 					break
+				case "composeIntent":
+					await this.composeIntent(envelope.payload.text)
+					break
 			}
 		} else if (envelope.channel === "doc") {
 			await this.session?.handleMessage(envelope.payload)
@@ -180,11 +183,22 @@ export class BooDeskPanel {
 			return
 		}
 		this.navItems = await buildNavItems(root)
+		const resume = await findResumePointer(root, this.navItems)
 		this.postEnvelope({
 			type: "booDesk",
 			channel: "nav",
-			payload: { type: "navState", items: this.navItems, activeId: this.activeId },
+			payload: { type: "navState", items: this.navItems, activeId: this.activeId, resume },
 		})
+	}
+
+	/**
+	 * A Home / navigator action button pre-composed a concierge intent — drop
+	 * it into the chat rail's input (editable before send, per the vision doc)
+	 * using the chat protocol the rail's ChatView already handles.
+	 */
+	private async composeIntent(text: string): Promise<void> {
+		await this.panel.webview.postMessage({ type: "invoke", invoke: "setChatBoxMessage", text })
+		await this.panel.webview.postMessage({ type: "action", action: "focusInput" })
 	}
 
 	private async openDocument(id: string): Promise<void> {

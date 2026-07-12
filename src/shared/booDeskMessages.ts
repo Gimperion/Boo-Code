@@ -33,15 +33,30 @@ export type DeskNavItem = {
 	openNotes?: number
 }
 
+/**
+ * Where the last concierge session left off — the component whose
+ * `plans/plan-collaborate-<N>.md` session notes were touched most recently.
+ */
+export type DeskResumePointer = {
+	/** Nav item id (the component draft's id) the notes belong to. */
+	id: string
+	label: string
+}
+
 /** Host -> webview, nav channel. */
 export type DeskNavHostMessage = {
 	type: "navState"
 	items: DeskNavItem[]
 	activeId?: string
+	resume?: DeskResumePointer
 }
 
 /** Webview -> host, nav channel. */
-export type DeskNavWebviewMessage = { type: "ready" } | { type: "openDocument"; id: string }
+export type DeskNavWebviewMessage =
+	| { type: "ready" }
+	| { type: "openDocument"; id: string }
+	/** Drop a pre-composed concierge intent into the chat rail's input box. */
+	| { type: "composeIntent"; text: string }
 
 /** Host -> webview envelope. */
 export type DeskHostEnvelope =
