@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { DeskHostEnvelope, DeskNavItem, DeskResumePointer, DeskWebviewEnvelope } from "@roo/booDeskMessages"
@@ -66,6 +66,42 @@ function useDeskNav() {
 
 type RailTab = "chat" | "annotations"
 
+/** The rail's current width (w-96) is its floor — widening is the only direction. */
+const RAIL_MIN_WIDTH = 384
+
+function useRailWidth() {
+	const [width, setWidth] = useState(RAIL_MIN_WIDTH)
+	const draggingRef = useRef(false)
+
+	const handlePointerDown = useCallback((event: React.PointerEvent) => {
+		event.preventDefault()
+		draggingRef.current = true
+		document.body.style.cursor = "col-resize"
+	}, [])
+
+	useEffect(() => {
+		const handlePointerMove = (event: PointerEvent) => {
+			if (!draggingRef.current) {
+				return
+			}
+			const next = window.innerWidth - event.clientX
+			setWidth(Math.max(RAIL_MIN_WIDTH, next))
+		}
+		const stopDragging = () => {
+			draggingRef.current = false
+			document.body.style.cursor = ""
+		}
+		window.addEventListener("pointermove", handlePointerMove)
+		window.addEventListener("pointerup", stopDragging)
+		return () => {
+			window.removeEventListener("pointermove", handlePointerMove)
+			window.removeEventListener("pointerup", stopDragging)
+		}
+	}, [])
+
+	return { width, handlePointerDown }
+}
+
 /**
  * The Desk — the unified writing workspace (planning/2026-07-11-unified-workspace.md):
  * navigator | document | conversation rail, in one editor-area webview. The rail
@@ -78,6 +114,7 @@ const DeskApp = () => {
 	const docTransport = useMemo(createDeskDocTransport, [])
 	const [railTab, setRailTab] = useState<RailTab>("chat")
 	const [navCollapsed, setNavCollapsed] = useState(false)
+	const { width: railWidth, handlePointerDown: handleRailResizeStart } = useRailWidth()
 	// A composed revise brief lands in the chat rail's composer — surface the
 	// chat tab so the writer sees it (same as a Home action's handleIntent).
 	const handleReviseComposed = useCallback(() => setRailTab("chat"), [])
@@ -163,7 +200,14 @@ const DeskApp = () => {
 				)}
 			</main>
 
-			<aside className="flex w-96 shrink-0 flex-col border-l border-vscode-panel-border">
+			<aside
+				className="relative flex shrink-0 flex-col border-l border-vscode-panel-border"
+				style={{ width: railWidth }}>
+				{/* Drag handle: widens the rail leftward; RAIL_MIN_WIDTH is the floor. */}
+				<div
+					className="absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize"
+					onPointerDown={handleRailResizeStart}
+				/>
 				<div className="flex shrink-0 border-b border-vscode-panel-border">
 					{(["chat", "annotations"] as const).map((tab) => (
 						<button

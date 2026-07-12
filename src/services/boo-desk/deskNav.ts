@@ -135,8 +135,11 @@ export async function buildNavItems(workspaceRoot: string): Promise<DeskNavItem[
 		)
 		items.push(draft)
 
+		// Once the prose is polished, the outline has served its purpose — hide
+		// it from the navigator rather than let a finished component keep
+		// pointing back at scaffolding.
 		const outlineChildPath = path.join(component.folderPath, COMPONENT_OUTLINE)
-		if (await fileExistsAtPath(outlineChildPath)) {
+		if (draft.fidelity !== "polished" && (await fileExistsAtPath(outlineChildPath))) {
 			items.push(
 				await buildItem(
 					workspaceRoot,

@@ -136,6 +136,28 @@ describe("buildNavItems", () => {
 		expect(manifest.indexOf("- chapter-2")).toBeLessThan(manifest.indexOf("- chapter-14"))
 	})
 
+	it("suppresses the component outline row once the draft's prose fidelity is polished", async () => {
+		const finished = path.join(root, "components", "01-finished")
+		await fs.mkdir(path.join(finished, "plans"), { recursive: true })
+		await fs.writeFile(path.join(finished, "component.boo.md"), "---\nfidelity: polished\n---\n")
+		await fs.writeFile(path.join(finished, "main.md"), "Done.\n")
+		await fs.writeFile(path.join(finished, "plans", "outline.md"), "- beat one\n")
+
+		const inProgress = path.join(root, "components", "02-in-progress")
+		await fs.mkdir(path.join(inProgress, "plans"), { recursive: true })
+		await fs.writeFile(path.join(inProgress, "component.boo.md"), "---\nfidelity: draft\n---\n")
+		await fs.writeFile(path.join(inProgress, "main.md"), "Still going.\n")
+		await fs.writeFile(path.join(inProgress, "plans", "outline.md"), "- beat one\n")
+
+		const items = await buildNavItems(root)
+
+		expect(items.map((item) => item.kind)).toEqual(["component", "component", "componentOutline"])
+		expect(items.find((item) => item.id.includes("01-finished"))?.kind).toBe("component")
+		expect(items.find((item) => item.kind === "componentOutline")?.parentId).toBe(
+			path.join("components", "02-in-progress", "main.md"),
+		)
+	})
+
 	it("returns no rows for an empty workspace", async () => {
 		const items = await buildNavItems(root)
 		expect(items).toEqual([])

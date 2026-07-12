@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.64.2
+
+### Added
+
+- **Resizable conversation rail:** the Desk's chat/annotations rail can now be dragged wider from its left edge; its previous fixed width is the new minimum.
+
+### Changed
+
+- **Manuscript body text is larger, again:** another size step up on the Desk's prose rendering.
+- **Outline suppressed once prose is polished:** a component's outline row disappears from the Project navigator once its draft reaches `polished` fidelity — a finished component no longer points back at its own scaffolding.
+
 ## 3.64.1
 
 ### Added
