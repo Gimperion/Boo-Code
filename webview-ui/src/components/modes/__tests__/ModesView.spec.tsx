@@ -1,9 +1,14 @@
 // npx vitest src/components/modes/__tests__/ModesView.spec.tsx
 
 import { render, screen, fireEvent, waitFor } from "@/utils/test-utils"
+import { modes } from "@roo/modes"
 import ModesView from "../ModesView"
 import { ExtensionStateContext } from "@src/context/ExtensionStateContext"
 import { vscode } from "@src/utils/vscode"
+
+// Use whatever built-in modes exist rather than hardcoding slugs, so mode
+// reshuffles don't break these tests.
+const [currentTestMode, otherTestMode] = modes
 
 // Mock vscode API
 vitest.mock("@src/utils/vscode", () => ({
@@ -20,7 +25,7 @@ const mockExtensionState = {
 	],
 	enhancementApiConfigId: "",
 	setEnhancementApiConfigId: vitest.fn(),
-	mode: "interview",
+	mode: currentTestMode.slug,
 	customModes: [],
 	customSupportPrompts: [],
 	currentApiConfigName: "",
@@ -44,9 +49,9 @@ describe("PromptsView", () => {
 	})
 
 	it("displays the current mode name in the select trigger", () => {
-		renderPromptsView({ mode: "interview" })
+		renderPromptsView({ mode: currentTestMode.slug })
 		const selectTrigger = screen.getByTestId("mode-select-trigger")
-		expect(selectTrigger).toHaveTextContent("Interview")
+		expect(selectTrigger).toHaveTextContent(currentTestMode.name)
 	})
 
 	it("opens the mode selection popover when the trigger is clicked", async () => {
@@ -64,12 +69,11 @@ describe("PromptsView", () => {
 		fireEvent.click(selectTrigger)
 
 		const searchInput = screen.getByTestId("mode-search-input")
-		fireEvent.change(searchInput, { target: { value: "draft" } })
+		fireEvent.change(searchInput, { target: { value: otherTestMode.name } })
 
 		await waitFor(() => {
-			expect(screen.getByTestId("mode-option-draft")).toBeInTheDocument()
-			expect(screen.queryByTestId("mode-option-interview")).not.toBeInTheDocument()
-			expect(screen.queryByTestId("mode-option-outline")).not.toBeInTheDocument()
+			expect(screen.getByTestId(`mode-option-${otherTestMode.slug}`)).toBeInTheDocument()
+			expect(screen.queryByTestId(`mode-option-${currentTestMode.slug}`)).not.toBeInTheDocument()
 		})
 	})
 
@@ -78,13 +82,13 @@ describe("PromptsView", () => {
 		const selectTrigger = screen.getByTestId("mode-select-trigger")
 		fireEvent.click(selectTrigger)
 
-		const draftOption = await waitFor(() => screen.getByTestId("mode-option-draft"))
-		fireEvent.click(draftOption)
+		const modeOption = await waitFor(() => screen.getByTestId(`mode-option-${otherTestMode.slug}`))
+		fireEvent.click(modeOption)
 
 		expect(mockExtensionState.setEnhancementApiConfigId).not.toHaveBeenCalled() // Ensure this is not called by mode switch
 		expect(vscode.postMessage).toHaveBeenCalledWith({
 			type: "mode",
-			text: "draft",
+			text: otherTestMode.slug,
 		})
 		await waitFor(() => {
 			expect(selectTrigger).toHaveAttribute("aria-expanded", "false")
@@ -95,7 +99,7 @@ describe("PromptsView", () => {
 		renderPromptsView()
 
 		// Get the textarea
-		const textarea = await waitFor(() => screen.getByTestId("interview-prompt-textarea"))
+		const textarea = await waitFor(() => screen.getByTestId(`${currentTestMode.slug}-prompt-textarea`))
 
 		// Simulate VSCode TextArea change event
 		const changeEvent = new CustomEvent("change", {
@@ -110,7 +114,7 @@ describe("PromptsView", () => {
 
 		expect(vscode.postMessage).toHaveBeenCalledWith({
 			type: "updatePrompt",
-			promptMode: "interview",
+			promptMode: currentTestMode.slug,
 			customPrompt: { roleDefinition: "New prompt value" },
 		})
 	})
@@ -123,10 +127,10 @@ describe("PromptsView", () => {
 			groups: [],
 		}
 
-		// Test with built-in mode (interview)
+		// Test with a built-in mode
 		const { unmount } = render(
 			<ExtensionStateContext.Provider
-				value={{ ...mockExtensionState, mode: "interview", customModes: [customMode] } as any}>
+				value={{ ...mockExtensionState, mode: currentTestMode.slug, customModes: [customMode] } as any}>
 				<ModesView />
 			</ExtensionStateContext.Provider>,
 		)
@@ -142,7 +146,7 @@ describe("PromptsView", () => {
 		// This allows the default role definition from the built-in mode to be used instead.
 		expect(vscode.postMessage).toHaveBeenCalledWith({
 			type: "updatePrompt",
-			promptMode: "interview",
+			promptMode: currentTestMode.slug,
 			customPrompt: {}, // Empty object because the role definition field is removed entirely
 		})
 
@@ -170,10 +174,10 @@ describe("PromptsView", () => {
 			groups: [],
 		}
 
-		// Test with built-in mode (interview) - description section should be shown with reset button
+		// Test with a built-in mode - description section should be shown with reset button
 		const { unmount } = render(
 			<ExtensionStateContext.Provider
-				value={{ ...mockExtensionState, mode: "interview", customModes: [customMode] } as any}>
+				value={{ ...mockExtensionState, mode: currentTestMode.slug, customModes: [customMode] } as any}>
 				<ModesView />
 			</ExtensionStateContext.Provider>,
 		)

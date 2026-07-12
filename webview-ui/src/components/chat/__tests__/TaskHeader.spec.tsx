@@ -6,7 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import type { ProviderSettings } from "@roo-code/types"
 
+import { modes } from "@roo/modes"
+
 import TaskHeader, { TaskHeaderProps } from "../TaskHeader"
+
+// Use whatever built-in modes exist rather than hardcoding slugs, so mode
+// reshuffles don't break these tests.
+const [parentTestMode, childTestMode] = modes
 
 // Mock i18n
 vi.mock("react-i18next", () => ({
@@ -240,21 +246,26 @@ describe("TaskHeader", () => {
 		})
 
 		it("renders the breadcrumb and Done/Abandon actions for a delegated child session", () => {
-			mockExtensionState.taskHistory = [{ id: "parent-task-123", mode: "collaborate" }]
-			mockExtensionState.currentTaskItem = { id: "test-task-id", mode: "outline" }
+			mockExtensionState.taskHistory = [{ id: "parent-task-123", mode: parentTestMode.slug }]
+			mockExtensionState.currentTaskItem = { id: "test-task-id", mode: childTestMode.slug }
 
 			renderTaskHeader({ parentTaskId: "parent-task-123" })
 
 			expect(screen.getByText("chat:delegation.done")).toBeInTheDocument()
 			expect(screen.getByText("chat:delegation.abandon")).toBeInTheDocument()
 			expect(
-				screen.getByText('chat:delegation.breadcrumb:{"parentMode":"🤝 Collaborate","childMode":"📋 Outline"}'),
+				screen.getByText(
+					`chat:delegation.breadcrumb:${JSON.stringify({
+						parentMode: parentTestMode.name,
+						childMode: childTestMode.name,
+					})}`,
+				),
 			).toBeInTheDocument()
 		})
 
 		it("posts forceSubtaskDone when Done is clicked", () => {
-			mockExtensionState.taskHistory = [{ id: "parent-task-123", mode: "collaborate" }]
-			mockExtensionState.currentTaskItem = { id: "test-task-id", mode: "outline" }
+			mockExtensionState.taskHistory = [{ id: "parent-task-123", mode: parentTestMode.slug }]
+			mockExtensionState.currentTaskItem = { id: "test-task-id", mode: childTestMode.slug }
 
 			renderTaskHeader({ parentTaskId: "parent-task-123" })
 
@@ -264,8 +275,8 @@ describe("TaskHeader", () => {
 		})
 
 		it("opens a confirmation dialog on Abandon and posts abandonSubtask on confirm", () => {
-			mockExtensionState.taskHistory = [{ id: "parent-task-123", mode: "collaborate" }]
-			mockExtensionState.currentTaskItem = { id: "test-task-id", mode: "outline" }
+			mockExtensionState.taskHistory = [{ id: "parent-task-123", mode: parentTestMode.slug }]
+			mockExtensionState.currentTaskItem = { id: "test-task-id", mode: childTestMode.slug }
 
 			renderTaskHeader({ parentTaskId: "parent-task-123" })
 
