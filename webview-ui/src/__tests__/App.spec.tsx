@@ -205,6 +205,41 @@ describe("App", () => {
 		expect(chatView.getAttribute("data-hidden")).toBe("false")
 	}, 10000)
 
+	it("redirects to the Desk instead of the chat view in a Boo workspace sidebar", () => {
+		mockUseExtensionState.mockReturnValue({
+			didHydrateState: true,
+			showWelcome: false,
+			shouldShowAnnouncement: false,
+			experiments: {},
+			language: "en",
+			telemetrySetting: "enabled",
+			isBooWorkspace: true,
+			renderContext: "sidebar",
+		})
+
+		render(<AppWithProviders />)
+
+		expect(screen.queryByTestId("chat-view")).not.toBeInTheDocument()
+		expect(screen.getByText("sidebarRedirect.heading")).toBeInTheDocument()
+	})
+
+	it("shows the chat view in a Boo workspace when rendered in the Desk (editor) rail", () => {
+		mockUseExtensionState.mockReturnValue({
+			didHydrateState: true,
+			showWelcome: false,
+			shouldShowAnnouncement: false,
+			experiments: {},
+			language: "en",
+			telemetrySetting: "enabled",
+			isBooWorkspace: true,
+			renderContext: "editor",
+		})
+
+		render(<AppWithProviders />)
+
+		expect(screen.getByTestId("chat-view")).toBeInTheDocument()
+	})
+
 	it("shows welcome view when setup is incomplete", () => {
 		mockUseExtensionState.mockReturnValue({
 			didHydrateState: true,

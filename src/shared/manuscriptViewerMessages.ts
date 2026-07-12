@@ -15,9 +15,10 @@ export { createAnchor, ANCHOR_CONTEXT_LENGTH } from "../services/manuscript-anno
 import type { ResolvedAnnotation } from "../services/manuscript-annotations/anchoring"
 
 /**
- * Message protocol between the manuscript viewer webview and
- * ManuscriptEditorProvider. Deliberately self-contained — this channel does
- * not share the chat webview's ExtensionMessage/WebviewMessage unions.
+ * Message protocol between the manuscript viewer webview and its host
+ * (DocumentSession, driven by the Desk). Deliberately self-contained — this
+ * channel does not share the chat webview's ExtensionMessage/WebviewMessage
+ * unions.
  */
 
 /** Host -> webview. */
@@ -28,8 +29,8 @@ export type ManuscriptHostMessage =
 			annotations: ResolvedAnnotation[]
 			componentName: string
 	  }
-	| { type: "reviseStarted"; taskId: string }
 	| { type: "reviseError"; message: string }
+	| { type: "reviseComposed" }
 
 /** Webview -> host. */
 export type ManuscriptWebviewMessage =

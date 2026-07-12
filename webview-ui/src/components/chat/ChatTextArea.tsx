@@ -99,6 +99,8 @@ export const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			enterBehavior,
 			lockApiConfigAcrossModes,
 			currentTaskItem,
+			isBooWorkspace,
+			showModePicker,
 		} = useExtensionState()
 
 		const isDelegatedChildSession = !!currentTaskItem?.parentTaskId
@@ -1305,20 +1307,22 @@ export const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 
 				<div className="flex items-center gap-2">
 					<div className="flex items-center gap-2 min-w-0 overflow-clip flex-1">
-						<ModeSelector
-							value={mode}
-							title={
-								isDelegatedChildSession
-									? t("chat:modeSwitchBlockedDuringDelegation")
-									: t("chat:selectMode")
-							}
-							onChange={handleModeChange}
-							disabled={isDelegatedChildSession}
-							triggerClassName="text-ellipsis overflow-hidden flex-shrink-0"
-							modeShortcutText={modeShortcutText}
-							customModes={customModes}
-							customModePrompts={customModePrompts}
-						/>
+						{(!isBooWorkspace || showModePicker) && (
+							<ModeSelector
+								value={mode}
+								title={
+									isDelegatedChildSession
+										? t("chat:modeSwitchBlockedDuringDelegation")
+										: t("chat:selectMode")
+								}
+								onChange={handleModeChange}
+								disabled={isDelegatedChildSession}
+								triggerClassName="text-ellipsis overflow-hidden flex-shrink-0"
+								modeShortcutText={modeShortcutText}
+								customModes={customModes}
+								customModePrompts={customModePrompts}
+							/>
+						)}
 						<ApiConfigSelector
 							value={currentConfigId}
 							displayName={displayName}

@@ -15,7 +15,7 @@ import { importSettingsWithFeedback } from "../core/config/importExport"
 import { MdmService } from "../services/mdm/MdmService"
 import { t } from "../i18n"
 import { initWorkspace, detectWorkspace } from "../services/boo-workspace"
-import { ensureManuscriptEditorAssociation } from "../services/manuscript-viewer/editorAssociation"
+import { BooDeskPanel } from "../services/boo-desk/BooDeskPanel"
 import { registerRipgrepDiagnosticCommand } from "../services/ripgrep/diagnostic"
 
 /**
@@ -220,6 +220,21 @@ const getCommandsMap = ({
 		}
 	},
 
+	openInDesk: async (uri?: vscode.Uri) => {
+		const filePath = uri?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath
+		if (!filePath) {
+			return
+		}
+		const desk = await BooDeskPanel.createOrShow(context, outputChannel)
+		await desk?.openDocumentByPath(filePath)
+	},
+
+	// Reveals (or creates) the Desk without targeting a specific document —
+	// the sidebar's "Your desk is open" redirect uses this.
+	openDesk: async () => {
+		await BooDeskPanel.createOrShow(context, outputChannel)
+	},
+
 	workspaceInit: async () => {
 		const workspaceFolders = vscode.workspace.workspaceFolders
 		if (!workspaceFolders || workspaceFolders.length === 0) {
@@ -235,7 +250,6 @@ const getCommandsMap = ({
 
 		try {
 			await initWorkspace(root, generateDescription, context.extensionUri.fsPath)
-			await ensureManuscriptEditorAssociation()
 			vscode.window.showInformationMessage("Boo Code workspace initialized.")
 			await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(root + "/.boo/style.md"))
 		} catch (error) {

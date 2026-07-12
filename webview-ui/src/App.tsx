@@ -15,6 +15,7 @@ import ChatView, { ChatViewRef } from "./components/chat/ChatView"
 import HistoryView from "./components/history/HistoryView"
 import SettingsView, { SettingsViewRef } from "./components/settings/SettingsView"
 import WelcomeView from "./components/welcome/WelcomeViewProvider"
+import SidebarDeskRedirect from "./desk/SidebarDeskRedirect"
 import { MarketplaceView } from "./components/marketplace/MarketplaceView"
 import { CheckpointRestoreDialog } from "./components/chat/CheckpointRestoreDialog"
 import { DeleteMessageDialog, EditMessageDialog } from "./components/chat/MessageModificationConfirmationDialog"
@@ -61,6 +62,7 @@ const App = () => {
 		machineId,
 		renderContext,
 		mdmCompliant,
+		isBooWorkspace,
 	} = useExtensionState()
 
 	// Create a persistent state manager
@@ -225,6 +227,12 @@ const App = () => {
 
 	if (!didHydrateState) {
 		return null
+	}
+
+	// In a Boo workspace the Desk is the only bound chat surface — the sidebar
+	// redirects there instead of mounting the chat UI a second time.
+	if (isBooWorkspace && renderContext === "sidebar") {
+		return <SidebarDeskRedirect />
 	}
 
 	// Do not conditionally load ChatView, it's expensive and there's state we

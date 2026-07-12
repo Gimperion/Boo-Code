@@ -386,6 +386,11 @@ export type ExtensionState = Pick<
 	deviceName?: string
 	debug?: boolean
 
+	/** True when the workspace root has a workspace.boo.md manifest. */
+	isBooWorkspace?: boolean
+	/** Power-user override to keep showing the mode picker in a Boo workspace. */
+	showModePicker?: boolean
+
 	/**
 	 * Monotonically increasing sequence number for clineMessages state pushes.
 	 * When present, the frontend should only apply clineMessages from a state push
@@ -478,6 +483,7 @@ export interface WebviewMessage {
 		| "ttsEnabled"
 		| "ttsSpeed"
 		| "openKeyboardShortcuts"
+		| "openDesk"
 		| "openMcpSettings"
 		| "openProjectMcpSettings"
 		| "restartMcpServer"

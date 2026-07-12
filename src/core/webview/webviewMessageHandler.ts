@@ -1197,6 +1197,9 @@ export const webviewMessageHandler = async (
 				}
 			}
 			break
+		case "openDesk":
+			await vscode.commands.executeCommand(`${Package.name}.openDesk`)
+			break
 		case "openFile":
 			let filePath: string = message.text!
 			if (!path.isAbsolute(filePath)) {

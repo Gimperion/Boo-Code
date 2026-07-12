@@ -8,6 +8,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.64.0
+
+The unified workspace release: one document-review-centric surface — **the Desk** — where the writer reads, annotates, and talks to the AI, replacing the toggle-dance between the chat sidebar, the manuscript tab, and pop-ups.
+
+### Added
+
+- **The Desk:** opening a Boo workspace now opens a single editor-area panel with three regions — a project navigator on the left, the rendered manuscript in the center, and the conversation rail on the right. It restores across window reloads, and the editor group is locked so opening files from the explorer doesn't cover it. Every artifact is still a plain markdown file; the explorer and raw text editors remain the source view.
+- **The navigator is Project Home:** the left rail shows the project's real shape — foundation, project outline, and each component (expandable to outline + draft) — with live state on every row: fidelity badge, word count, open gap count, unresolved note count, and a project-wide gap tally. Foundation, outlines, and drafts all render and annotate in the document region; no per-file editor associations needed.
+- **Gap markers are clickable:** `[gap: …]` and `[gap-waived: …]` markers render as first-class affordances in the manuscript — click one to take it up in the conversation rail.
+- **Home and the next move:** with no document selected, the center column shows a landing state that reads the workspace and proposes the next move — "Start with an interview," "Sketch the project's structure," "Develop Chapter 2 from your 3 notes," or a resume pointer to where the last session left off. Action buttons pre-compose a concierge message into the chat box, editable before you send it.
+- **Tabbed conversation rail:** the right rail houses the full chat and the current document's annotations as tabs of one column — comment→revise flows surface there, in place, instead of yanking focus to the sidebar.
+- **The sidebar points to the Desk:** in a Boo workspace the activity-bar chat view no longer mounts a second copy of the chat — it shows a "Your desk is open" redirect with a button that reveals (or creates) the Desk, which is now the workspace's only bound chat surface.
+- **Open in Boo:** right-click a `main.md` or `outline.md` in the explorer (or run "Open in Boo" from the palette on the active file) to jump straight to that document in the Desk's navigator. A companion "Open Desk" command reveals the Desk without targeting a document.
+
+### Changed
+
+- **Revise now composes, it doesn't dispatch:** the Revise button packages your open annotations into a handoff brief and drops it into the Desk's chat composer — editable, sent by you — instead of silently starting a Revise task. This is the same delegation grammar Home's action buttons use: the AI never sends a message on your behalf.
+- **Mode picker hidden in Boo workspaces:** Collaborate is the sole chat entry point, so the composer's mode picker is gone by default (specialists remain fully configurable in `.boo/agents.yaml`). The new `boo-code.showModePicker` setting brings it back for power users; outside a Boo workspace the picker is always shown.
+
+### Removed
+
+- **Standalone manuscript custom editor retired:** the rendered, annotatable manuscript view now lives exclusively in the Desk's document region. Boo no longer writes a `workbench.editorAssociations` entry for `components/*/main.md`, so those files open as plain markdown outside the Desk.
+
+Non-Boo workspaces are unchanged: the Desk never appears, and the inherited chat behaves as before.
+
+## 3.63.0
+
+### Added
+
+- **Fidelity levels:** every renderable artifact now carries an explicit resolution level in its frontmatter — prose runs `scaffold → draft → polished`, outlines run `sketch → developed → confirmed`, the foundation runs `drafted → confirmed`. Agents are contractually bound to the level: a sketch outline is labels plus a line or two per section, a scaffold beat is gestural prose under a word ceiling, and rendering above the working level is treated as a defect. Raising a section's fidelity is always your move, never the AI's.
+- **Gap markers:** where the brief, your steering, and canon are silent, agents now write an inline `[gap: …]` marker instead of inventing filler — blanks are first-class, greppable, and the correct output. Gaps gate fidelity raises (a section can't go past `draft`/`developed` with open gaps) unless you explicitly waive one, which rewrites it as `[gap-waived: …]` so it's tracked separately.
+- **`artifact` field in `.boo/agents.yaml`:** each agent entry can declare which fidelity ladder governs its output (`prose`, `outline`, or `foundation`); declaring one injects the fidelity contract for that ladder into the agent's system prompt. The scaffolded template sets it for Outline, Draft, Revise, and Interview.
+- **Fidelity-aware handoffs:** the Collaborate concierge reads the current fidelity from frontmatter before delegating, states it (and any raise target) in every handoff brief, surfaces a component's open gaps as the session agenda, and routes canon-worthy gap answers to the Update specialist. Revise understands "raise to \<level\>" briefs — the one standing authorization to rewrite a section, scoped to the named section and driven by your notes and gap answers.
+
+### Changed
+
+- **Draft and Outline default low:** Draft writes new beats at the component's current fidelity (`scaffold` if unset) — its craft deliberations become decisions to note rather than effects to render until you raise the level. Outline defaults to `sketch`; beat functions, continuity dependencies, and relative weight arrive only when you raise it to `developed`. Interview now stamps `.boo/foundation.md` with `fidelity: drafted` and leaves confirmation to your review.
+
 ## 3.62.0
 
 ### Added
