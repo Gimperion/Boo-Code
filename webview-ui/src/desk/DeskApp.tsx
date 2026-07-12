@@ -123,6 +123,7 @@ const DeskApp = () => {
 								activeAnnotationId={doc.activeAnnotationId}
 								onSelect={doc.handleSelect}
 								onHighlightClick={doc.handleJumpTo}
+								onGapClick={doc.handleGapClick}
 							/>
 						</div>
 					</>

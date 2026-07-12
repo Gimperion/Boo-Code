@@ -66,6 +66,7 @@ const ManuscriptViewerApp = () => {
 						activeAnnotationId={doc.activeAnnotationId}
 						onSelect={doc.handleSelect}
 						onHighlightClick={doc.handleJumpTo}
+						onGapClick={doc.handleGapClick}
 					/>
 				</main>
 				<aside className="w-80 shrink-0 overflow-y-auto border-l border-vscode-panel-border">

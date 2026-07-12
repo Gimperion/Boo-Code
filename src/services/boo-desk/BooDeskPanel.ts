@@ -12,6 +12,8 @@ import { getBooAppHtml } from "../manuscript-viewer/getManuscriptHtml"
 
 import { buildNavItems } from "./deskNav"
 
+const NAV_REFRESH_DEBOUNCE_MS = 500
+
 /**
  * The Desk — the unified writing workspace: one editor-area webview panel
  * with a navigator, a manuscript-rendered document region, and a
@@ -29,6 +31,8 @@ export class BooDeskPanel {
 	private session: DocumentSession | undefined
 	private navItems: DeskNavItem[] = []
 	private activeId: string | undefined
+	private navRefreshTimer: NodeJS.Timeout | undefined
+	private readonly disposables: vscode.Disposable[] = []
 
 	public static async createOrShow(
 		context: vscode.ExtensionContext,
@@ -110,13 +114,36 @@ export class BooDeskPanel {
 		private readonly context: vscode.ExtensionContext,
 	) {
 		panel.webview.onDidReceiveMessage((message: unknown) => void this.onMessage(message))
+
+		// The navigator mirrors on-disk state (fidelity frontmatter, gap markers,
+		// annotation sidecars) — refresh it when any of those change under us.
+		const navWatcher = vscode.workspace.createFileSystemWatcher("**/{*.md,annotations.json}")
+		navWatcher.onDidChange(() => this.scheduleNavRefresh())
+		navWatcher.onDidCreate(() => this.scheduleNavRefresh())
+		navWatcher.onDidDelete(() => this.scheduleNavRefresh())
+		this.disposables.push(navWatcher)
+
 		panel.onDidDispose(() => {
+			if (this.navRefreshTimer) {
+				clearTimeout(this.navRefreshTimer)
+			}
+			for (const disposable of this.disposables) {
+				disposable.dispose()
+			}
+			this.disposables.length = 0
 			this.session?.dispose()
 			this.session = undefined
 			if (BooDeskPanel.current === this) {
 				BooDeskPanel.current = undefined
 			}
 		})
+	}
+
+	private scheduleNavRefresh(): void {
+		if (this.navRefreshTimer) {
+			clearTimeout(this.navRefreshTimer)
+		}
+		this.navRefreshTimer = setTimeout(() => void this.refreshNav(), NAV_REFRESH_DEBOUNCE_MS)
 	}
 
 	private get workspaceRoot(): string | undefined {
@@ -163,17 +190,22 @@ export class BooDeskPanel {
 	private async openDocument(id: string): Promise<void> {
 		const root = this.workspaceRoot
 		const item = this.navItems.find((navItem) => navItem.id === id)
-		if (!root || !item) {
+		if (!root || !item || item.missing) {
 			return
 		}
 
 		this.session?.dispose()
 		this.session = undefined
 
+		// A component's outline row is labeled just "Outline"; qualify the
+		// document header with the component it belongs to.
+		const parent = item.parentId ? this.navItems.find((navItem) => navItem.id === item.parentId) : undefined
+		const displayName = parent ? `${parent.label} — ${item.label}` : item.label
+
 		const document = await vscode.workspace.openTextDocument(path.join(root, item.id))
 		this.session = new DocumentSession({
 			document,
-			displayName: item.label,
+			displayName,
 			postMessage: (docMessage: ManuscriptHostMessage) =>
 				this.postEnvelope({ type: "booDesk", channel: "doc", payload: docMessage }),
 			openRaw: async () => {

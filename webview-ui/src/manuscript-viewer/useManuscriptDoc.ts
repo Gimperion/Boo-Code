@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { createAnchor } from "@roo/manuscriptViewerMessages"
 import type {
 	Annotation,
 	ManuscriptHostMessage,
@@ -39,6 +40,7 @@ export interface ManuscriptDoc {
 	reviseBusy: boolean
 	contentRef: React.RefObject<HTMLDivElement>
 	handleSelect: (selection: Selection, findBlockIndex: (node: Node) => number | undefined) => void
+	handleGapClick: (offset: number, length: number, anchorRect: { top: number; left: number }) => void
 	handleSaveAnnotation: (annotation: Annotation) => void
 	handleDeleteAnnotation: (id: string) => void
 	handleEditAnnotation: (annotation: ResolvedAnnotation) => void
@@ -91,6 +93,20 @@ export function useManuscriptDoc(transport: DocTransport): ManuscriptDoc {
 			setComposer({ captured, anchorRect: { top: rect.bottom, left: rect.left } })
 		},
 		[text, blocks],
+	)
+
+	// Answer a gap: open the composer anchored to the marker itself, so the
+	// writer's note rides the existing annotation → revise flow and the
+	// specialist that consumes it removes the marker.
+	const handleGapClick = useCallback(
+		(offset: number, length: number, anchorRect: { top: number; left: number }) => {
+			const quote = text.slice(offset, offset + length)
+			if (!quote) {
+				return
+			}
+			setComposer({ captured: { anchor: createAnchor(text, quote, offset), quotePlainText: quote }, anchorRect })
+		},
+		[text],
 	)
 
 	const handleSaveAnnotation = useCallback(
@@ -151,6 +167,7 @@ export function useManuscriptDoc(transport: DocTransport): ManuscriptDoc {
 		reviseBusy,
 		contentRef,
 		handleSelect,
+		handleGapClick,
 		handleSaveAnnotation,
 		handleDeleteAnnotation,
 		handleEditAnnotation,

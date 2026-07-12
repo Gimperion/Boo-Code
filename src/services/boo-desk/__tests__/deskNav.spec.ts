@@ -15,18 +15,50 @@ describe("buildNavItems", () => {
 		await fs.rm(root, { recursive: true, force: true })
 	})
 
-	it("lists foundation, project outline, and component drafts in order", async () => {
+	it("derives fidelity, word counts, gap counts, and note counts from workspace state", async () => {
 		await fs.writeFile(path.join(root, "workspace.boo.md"), "# Workspace\n")
+
 		await fs.mkdir(path.join(root, ".boo"), { recursive: true })
-		await fs.writeFile(path.join(root, ".boo", "foundation.md"), "# Foundation\n")
-		await fs.writeFile(path.join(root, "outline.md"), "# Outline\n")
+		await fs.writeFile(
+			path.join(root, ".boo", "foundation.md"),
+			"---\nfidelity: confirmed\n---\n# Foundation\n\nA story. [gap: what tone?]\n",
+		)
+
+		await fs.writeFile(path.join(root, "outline.md"), "# Outline\n\n[gap: act two?] [gap-waived: title?]\n")
 
 		const shore = path.join(root, "components", "01-shore")
-		await fs.mkdir(shore, { recursive: true })
-		await fs.writeFile(path.join(shore, "component.boo.md"), "---\n---\n")
-		await fs.writeFile(path.join(shore, "main.md"), "The tide came in.\n")
+		await fs.mkdir(path.join(shore, "plans"), { recursive: true })
+		await fs.writeFile(path.join(shore, "component.boo.md"), "---\nfidelity: draft\n---\n")
+		await fs.writeFile(path.join(shore, "main.md"), "The tide came in.\n\n[gap: who watches?]\n")
+		await fs.writeFile(path.join(shore, "plans", "outline.md"), "- beat one\n")
+		await fs.writeFile(
+			path.join(shore, "annotations.json"),
+			JSON.stringify({
+				version: 1,
+				annotations: [
+					{
+						id: "a1",
+						anchor: { quote: "tide", prefix: "The ", suffix: " came", offset: 4 },
+						comment: "more menace",
+						kind: "comment",
+						status: "open",
+						createdAt: "2026-07-11T00:00:00.000Z",
+						updatedAt: "2026-07-11T00:00:00.000Z",
+					},
+					{
+						id: "a2",
+						anchor: { quote: "came in", prefix: "tide ", suffix: ".", offset: 9 },
+						comment: "done",
+						kind: "comment",
+						status: "sent",
+						createdAt: "2026-07-11T00:00:00.000Z",
+						updatedAt: "2026-07-11T00:00:00.000Z",
+					},
+				],
+			}),
+		)
 
-		// A component folder without a draft yet contributes no nav row.
+		// A component folder without a draft still appears, marked not-started.
 		const court = path.join(root, "components", "02-court")
 		await fs.mkdir(court, { recursive: true })
 		await fs.writeFile(path.join(court, "component.boo.md"), "---\n---\n")
@@ -34,13 +66,54 @@ describe("buildNavItems", () => {
 		const items = await buildNavItems(root)
 
 		expect(items).toEqual([
-			{ id: path.join(".boo", "foundation.md"), label: "Foundation", kind: "foundation" },
-			{ id: "outline.md", label: "Outline", kind: "outline" },
-			{ id: path.join("components", "01-shore", "main.md"), label: "01-shore", kind: "component" },
+			{
+				id: path.join(".boo", "foundation.md"),
+				label: "Foundation",
+				kind: "foundation",
+				fidelity: "confirmed",
+				openGaps: 1,
+				waivedGaps: 0,
+				openNotes: 0,
+			},
+			{
+				id: "outline.md",
+				label: "Outline",
+				kind: "outline",
+				fidelity: "sketch",
+				openGaps: 1,
+				waivedGaps: 1,
+				openNotes: 0,
+			},
+			{
+				id: path.join("components", "01-shore", "main.md"),
+				label: "01-shore",
+				kind: "component",
+				fidelity: "draft",
+				wordCount: 7,
+				openGaps: 1,
+				waivedGaps: 0,
+				openNotes: 1,
+			},
+			{
+				id: path.join("components", "01-shore", "plans", "outline.md"),
+				label: "Outline",
+				kind: "componentOutline",
+				parentId: path.join("components", "01-shore", "main.md"),
+				fidelity: "sketch",
+				openGaps: 0,
+				waivedGaps: 0,
+				openNotes: 0,
+			},
+			{
+				id: path.join("components", "02-court", "main.md"),
+				label: "02-court",
+				kind: "component",
+				missing: true,
+			},
 		])
 	})
 
-	it("omits foundation and outline rows when the files do not exist", async () => {
+	it("returns no rows for an empty workspace", async () => {
 		const items = await buildNavItems(root)
 		expect(items).toEqual([])
 	})

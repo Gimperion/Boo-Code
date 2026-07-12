@@ -16,6 +16,11 @@
 		"save": "Save",
 		"cancel": "Cancel"
 	},
+	"gap": {
+		"label": "gap",
+		"waivedLabel": "waived",
+		"tooltip": "Answer this gap"
+	},
 	"panel": {
 		"title": "Annotations",
 		"open": "Open",

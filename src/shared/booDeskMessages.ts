@@ -10,13 +10,27 @@ import type { ManuscriptHostMessage, ManuscriptWebviewMessage } from "./manuscri
  * `type: "booDesk"` envelope so neither side's handlers collide.
  */
 
-export type DeskNavItemKind = "foundation" | "outline" | "component"
+export type DeskNavItemKind = "foundation" | "outline" | "component" | "componentOutline"
 
 export type DeskNavItem = {
 	/** Stable identity — the artifact path relative to the workspace root. */
 	id: string
 	label: string
 	kind: DeskNavItemKind
+	/** For componentOutline rows: the id of the component draft they belong to. */
+	parentId?: string
+	/** The artifact exists in the project's shape but has no file yet ("not started"). */
+	missing?: boolean
+	/** Resolved fidelity level (ladder default when frontmatter is silent). */
+	fidelity?: string
+	/** Body word count (frontmatter excluded). Components only. */
+	wordCount?: number
+	/** Open `[gap: …]` markers in the artifact. */
+	openGaps?: number
+	/** Waived `[gap-waived: …]` markers in the artifact. */
+	waivedGaps?: number
+	/** Open annotations in the artifact's sidecar. */
+	openNotes?: number
 }
 
 /** Host -> webview, nav channel. */

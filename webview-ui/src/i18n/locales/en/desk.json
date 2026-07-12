@@ -1,7 +1,18 @@
 {
 	"navigator": {
 		"title": "Project",
-		"empty": "No documents found in this workspace yet."
+		"empty": "No documents found in this workspace yet.",
+		"notStarted": "not started",
+		"words": "{{count}}w",
+		"gaps_one": "{{count}} gap",
+		"gaps_other": "{{count}} gaps",
+		"notes_one": "{{count}} note",
+		"notes_other": "{{count}} notes",
+		"gapsTitle": "Gaps",
+		"gapsOpen_one": "{{count}} open",
+		"gapsOpen_other": "{{count}} open",
+		"gapsWaived_one": "{{count}} waived",
+		"gapsWaived_other": "{{count}} waived"
 	},
 	"document": {
 		"emptyTitle": "Your desk",
