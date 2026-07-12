@@ -12,7 +12,7 @@ vi.mock("fs/promises", () => ({
 	},
 }))
 
-import { readManifest, writeManifest } from "../manifest"
+import { readManifest, writeManifest, syncComponentOrder } from "../manifest"
 import type { BooManifest } from "../manifest"
 
 const WORKSPACE_ROOT = "/test/my-novel"
@@ -98,5 +98,66 @@ describe("writeManifest", () => {
 		const [, writtenContent] = mockWriteFile.mock.calls[0]
 		expect(writtenContent).not.toContain("## About This Workspace")
 		expect(writtenContent).not.toContain("## Component Relationships")
+	})
+})
+
+describe("syncComponentOrder", () => {
+	beforeEach(() => vi.clearAllMocks())
+
+	it("writes the discovery order into a manifest without a components list", async () => {
+		mockReadFile.mockResolvedValue("---\ntitle: My Novel\n---\n\n## About This Workspace\n\nA story.\n")
+		mockWriteFile.mockResolvedValue(undefined)
+
+		const order = await syncComponentOrder(WORKSPACE_ROOT, ["prologue", "chapter-1", "chapter-2"])
+
+		expect(order).toEqual(["prologue", "chapter-1", "chapter-2"])
+		expect(mockWriteFile).toHaveBeenCalledOnce()
+		const [writtenPath, writtenContent] = mockWriteFile.mock.calls[0]
+		expect(writtenPath).toBe(MANIFEST_PATH)
+		expect(writtenContent).toContain("components:")
+		expect(writtenContent).toContain("- prologue")
+		expect(writtenContent).toContain("title: My Novel")
+		expect(writtenContent).toContain("A story.")
+	})
+
+	it("keeps the manifest's order, appends new folders, and drops missing ones", async () => {
+		mockReadFile.mockResolvedValue(
+			"---\ntitle: My Novel\ncomponents:\n  - prologue\n  - chapter-1\n  - deleted-chapter\n---\nBody.\n",
+		)
+		mockWriteFile.mockResolvedValue(undefined)
+
+		const order = await syncComponentOrder(WORKSPACE_ROOT, ["chapter-1", "chapter-2", "prologue"])
+
+		expect(order).toEqual(["prologue", "chapter-1", "chapter-2"])
+		expect(mockWriteFile).toHaveBeenCalledOnce()
+	})
+
+	it("does not rewrite the manifest when the list already matches", async () => {
+		mockReadFile.mockResolvedValue("---\ncomponents:\n  - chapter-1\n  - chapter-2\n---\nBody.\n")
+
+		const order = await syncComponentOrder(WORKSPACE_ROOT, ["chapter-1", "chapter-2"])
+
+		expect(order).toEqual(["chapter-1", "chapter-2"])
+		expect(mockWriteFile).not.toHaveBeenCalled()
+	})
+
+	it("preserves body sections writeManifest does not know about", async () => {
+		mockReadFile.mockResolvedValue("---\ntitle: T\n---\n\n## Custom Notes\n\nDo not lose this.\n")
+		mockWriteFile.mockResolvedValue(undefined)
+
+		await syncComponentOrder(WORKSPACE_ROOT, ["chapter-1"])
+
+		const [, writtenContent] = mockWriteFile.mock.calls[0]
+		expect(writtenContent).toContain("## Custom Notes")
+		expect(writtenContent).toContain("Do not lose this.")
+	})
+
+	it("returns the discovery order without writing when the manifest is missing", async () => {
+		mockReadFile.mockRejectedValue(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))
+
+		const order = await syncComponentOrder(WORKSPACE_ROOT, ["chapter-1"])
+
+		expect(order).toEqual(["chapter-1"])
+		expect(mockWriteFile).not.toHaveBeenCalled()
 	})
 })

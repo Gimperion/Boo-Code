@@ -1,6 +1,6 @@
 export { detectWorkspace } from "./detection"
 export type { WorkspaceState } from "./detection"
-export { readManifest, writeManifest } from "./manifest"
+export { readManifest, writeManifest, syncComponentOrder } from "./manifest"
 export type { BooManifest, BooManifestFrontmatter, PillarOverrides } from "./manifest"
 export { resolvePillars } from "./pillars"
 export type { ResolvedPillars } from "./pillars"

@@ -100,7 +100,7 @@ export const ManuscriptContent = memo(
 		return (
 			<div
 				ref={containerRef}
-				className="px-8 py-10 font-manuscript text-base leading-8"
+				className="px-8 py-10 font-manuscript text-lg leading-9"
 				onMouseUp={handleMouseUp}
 				onClick={handleClick}>
 				{blocks.map((block) => (

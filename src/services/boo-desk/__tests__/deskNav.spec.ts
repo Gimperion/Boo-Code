@@ -113,6 +113,29 @@ describe("buildNavItems", () => {
 		])
 	})
 
+	it("orders components by the manifest's components list and appends unlisted ones", async () => {
+		await fs.writeFile(
+			path.join(root, "workspace.boo.md"),
+			"---\ncomponents:\n  - prologue\n  - chapter-1\n---\n# Workspace\n",
+		)
+		for (const name of ["chapter-1", "chapter-14", "chapter-2", "prologue"]) {
+			const dir = path.join(root, "components", name)
+			await fs.mkdir(dir, { recursive: true })
+			await fs.writeFile(path.join(dir, "component.boo.md"), "---\n---\n")
+			await fs.writeFile(path.join(dir, "main.md"), "Words.\n")
+		}
+
+		const items = await buildNavItems(root)
+
+		// Manifest order first; folders not yet listed follow in natural order.
+		expect(items.map((item) => item.label)).toEqual(["prologue", "chapter-1", "chapter-2", "chapter-14"])
+
+		// The reconciled order is persisted back into the manifest frontmatter.
+		const manifest = await fs.readFile(path.join(root, "workspace.boo.md"), "utf-8")
+		expect(manifest).toContain("- chapter-2")
+		expect(manifest.indexOf("- chapter-2")).toBeLessThan(manifest.indexOf("- chapter-14"))
+	})
+
 	it("returns no rows for an empty workspace", async () => {
 		const items = await buildNavItems(root)
 		expect(items).toEqual([])

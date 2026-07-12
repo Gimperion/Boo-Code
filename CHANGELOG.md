@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.64.1
+
+### Added
+
+- **Component reading order:** the Desk's Project navigator now orders components by a `components:` list persisted in `workspace.boo.md`, kept in sync automatically as components are added or removed. Discovery itself is also numerically sorted, so `chapter-2` sorts before `chapter-14` even before the manifest catches up.
+- **Migrate agent:** a new `migrate` specialist brings older projects up to the current workspace format — adding missing `component.boo.md` files, renaming stray draft files to `main.md`, and fixing reading order — auditing and proposing before it writes anything, and never touching prose. Delegate to it from Collaborate ("fix my repo," "components are missing") or select it directly from the mode picker.
+
+### Changed
+
+- **Manuscript body text is larger:** prose in the Desk's document region rendered noticeably smaller than headers; body text now renders at a larger size for easier reading.
+
 ## 3.64.0
 
 The unified workspace release: one document-review-centric surface — **the Desk** — where the writer reads, annotates, and talks to the AI, replacing the toggle-dance between the chat sidebar, the manuscript tab, and pop-ups.

@@ -57,6 +57,19 @@ describe("discoverComponents", () => {
 		expect(result[0].folderName).toBe("01-chapter")
 	})
 
+	it("sorts numerically so chapter-2 precedes chapter-14", async () => {
+		mockReaddir.mockResolvedValue([
+			{ name: "chapter-14", isDirectory: () => true },
+			{ name: "chapter-2", isDirectory: () => true },
+			{ name: "chapter-1", isDirectory: () => true },
+			{ name: "prologue", isDirectory: () => true },
+		])
+		mockStat.mockResolvedValue({ isFile: () => true })
+
+		const result = await discoverComponents(COMPONENTS_PATH)
+		expect(result.map((c) => c.folderName)).toEqual(["chapter-1", "chapter-2", "chapter-14", "prologue"])
+	})
+
 	it("returns empty array when no subdirectory has component.boo.md", async () => {
 		mockReaddir.mockResolvedValue([{ name: "01-chapter", isDirectory: () => true }])
 		mockStat.mockRejectedValue(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))

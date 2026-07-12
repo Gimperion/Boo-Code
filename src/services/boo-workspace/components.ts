@@ -33,5 +33,6 @@ export async function discoverComponents(componentsPath: string): Promise<Discov
 		}
 	}
 
-	return results.sort((a, b) => a.folderName.localeCompare(b.folderName))
+	// Numeric-aware so chapter-2 sorts before chapter-14.
+	return results.sort((a, b) => a.folderName.localeCompare(b.folderName, undefined, { numeric: true }))
 }
