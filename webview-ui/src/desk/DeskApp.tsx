@@ -76,8 +76,11 @@ const DeskApp = () => {
 	const { t: tManuscript } = useTranslation("manuscriptViewer")
 	const { items, activeId, resume, openDocument } = useDeskNav()
 	const docTransport = useMemo(createDeskDocTransport, [])
-	const doc = useManuscriptDoc(docTransport)
 	const [railTab, setRailTab] = useState<RailTab>("chat")
+	// A composed revise brief lands in the chat rail's composer — surface the
+	// chat tab so the writer sees it (same as a Home action's handleIntent).
+	const handleReviseComposed = useCallback(() => setRailTab("chat"), [])
+	const doc = useManuscriptDoc(docTransport, handleReviseComposed)
 
 	// An action button pre-composed a concierge intent: surface the chat tab
 	// and ask the host to drop the text into the (editable) chat box.

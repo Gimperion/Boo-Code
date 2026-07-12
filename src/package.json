@@ -3,7 +3,7 @@
 	"displayName": "%extension.displayName%",
 	"description": "%extension.description%",
 	"publisher": "anthologist",
-	"version": "3.63.0",
+	"version": "3.64.0",
 	"icon": "assets/icons/icon.png",
 	"galleryBanner": {
 		"color": "#0d0d0f",
@@ -52,18 +52,6 @@
 	],
 	"main": "./dist/extension.js",
 	"contributes": {
-		"customEditors": [
-			{
-				"viewType": "boo-code.manuscriptViewer",
-				"displayName": "%customEditor.manuscriptViewer.displayName%",
-				"selector": [
-					{
-						"filenamePattern": "**/components/*/main.md"
-					}
-				],
-				"priority": "option"
-			}
-		],
 		"viewsContainers": {
 			"activitybar": [
 				{
@@ -182,9 +170,26 @@
 				"command": "boo-code.toggleAutoApprove",
 				"title": "%command.toggleAutoApprove.title%",
 				"category": "%configuration.title%"
+			},
+			{
+				"command": "boo-code.openInDesk",
+				"title": "%command.openInDesk.title%",
+				"category": "%configuration.title%"
+			},
+			{
+				"command": "boo-code.openDesk",
+				"title": "%command.openDesk.title%",
+				"category": "%configuration.title%"
 			}
 		],
 		"menus": {
+			"explorer/context": [
+				{
+					"command": "boo-code.openInDesk",
+					"group": "navigation",
+					"when": "resourceFilename =~ /^(main|outline)\\.md$/"
+				}
+			],
 			"editor/context": [
 				{
 					"submenu": "boo-code.contextMenu",
@@ -318,6 +323,11 @@
 					],
 					"default": "editor",
 					"description": "%settings.defaultView.description%"
+				},
+				"boo-code.showModePicker": {
+					"type": "boolean",
+					"default": false,
+					"description": "%settings.showModePicker.description%"
 				},
 				"boo-code.allowedCommands": {
 					"type": "array",

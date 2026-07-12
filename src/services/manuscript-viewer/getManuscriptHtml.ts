@@ -7,23 +7,9 @@ import { getNonce } from "../../core/webview/getNonce"
 import { getUri } from "../../core/webview/getUri"
 
 /** Webview apps routable via data-boo-app (webview-ui/src/index.tsx). */
-export type BooAppKey = "manuscript-viewer" | "desk"
+export type BooAppKey = "desk"
 
-/**
- * HTML shell for the manuscript viewer webview. Mirrors the shell in
- * ClineProvider.getHtmlContent/getHMRHtmlContent (same bundle, same CSP
- * approach) but mounts the manuscript viewer app via data-boo-app on #root —
- * webview-ui/src/index.tsx routes on that attribute.
- */
-export function getManuscriptHtml(
-	webview: vscode.Webview,
-	extensionUri: vscode.Uri,
-	extensionMode: vscode.ExtensionMode,
-): string {
-	return getBooAppHtml(webview, extensionUri, extensionMode, "manuscript-viewer", "Manuscript")
-}
-
-/** Same shell, parameterized on which app the bundle should mount. */
+/** HTML shell for a Boo webview app, parameterized on which app to mount. */
 export function getBooAppHtml(
 	webview: vscode.Webview,
 	extensionUri: vscode.Uri,

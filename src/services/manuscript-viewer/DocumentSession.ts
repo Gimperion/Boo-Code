@@ -6,7 +6,7 @@ import { AnnotationStore, getAnnotationsPathForManuscript } from "../manuscript-
 import { reanchorAnnotations } from "../manuscript-annotations/anchoring"
 import type { ManuscriptHostMessage, ManuscriptWebviewMessage } from "../../shared/manuscriptViewerMessages"
 
-import { dispatchRevise } from "./reviseFlow"
+import { buildReviseBrief } from "./reviseFlow"
 
 const DOC_CHANGE_DEBOUNCE_MS = 300
 
@@ -18,15 +18,19 @@ export interface DocumentSessionOptions {
 	openRaw: () => Promise<void>
 	/** Header label; defaults to the document's parent folder name. */
 	displayName?: string
+	/**
+	 * "revise" requests are handed back to the host as a composed brief (the
+	 * single delegation grammar — brief composed, writer edits and sends it
+	 * themselves) rather than dispatched directly as a task.
+	 */
+	composeRevise: (brief: string) => Promise<void>
 }
 
 /**
  * Per-document state behind a manuscript-rendered view: the annotations
  * sidecar, re-anchoring against the live document text, refresh debouncing,
- * and the doc-scoped message protocol. Owns no webview — the manuscript
- * custom editor and the Desk panel both drive it through `handleMessage`
- * and a `postMessage` callback, so it survives the custom editor's
- * eventual retirement.
+ * and the doc-scoped message protocol. Owns no webview — driven by the Desk
+ * panel through `handleMessage` and a `postMessage` callback.
  */
 export class DocumentSession {
 	public readonly document: vscode.TextDocument
@@ -34,6 +38,7 @@ export class DocumentSession {
 	private readonly componentName: string
 	private readonly postMessage: (message: ManuscriptHostMessage) => void
 	private readonly openRaw: () => Promise<void>
+	private readonly composeRevise: (brief: string) => Promise<void>
 
 	private refreshTimer: NodeJS.Timeout | undefined
 	private readonly disposables: vscode.Disposable[] = []
@@ -42,6 +47,7 @@ export class DocumentSession {
 		this.document = options.document
 		this.postMessage = options.postMessage
 		this.openRaw = options.openRaw
+		this.composeRevise = options.composeRevise
 
 		const sidecarPath = getAnnotationsPathForManuscript(this.document.uri.fsPath)
 		this.store = new AnnotationStore(sidecarPath)
@@ -104,15 +110,15 @@ export class DocumentSession {
 				break
 			case "revise":
 				try {
-					const taskId = await dispatchRevise({
+					const { brief } = await buildReviseBrief({
 						document: this.document,
 						store: this.store,
 						componentName: this.componentName,
 						annotationIds: message.annotationIds,
 						instructions: message.instructions,
 					})
-					this.postMessage({ type: "reviseStarted", taskId })
-					await this.postState()
+					await this.composeRevise(brief)
+					this.postMessage({ type: "reviseComposed" })
 				} catch (error) {
 					const errorMessage = error instanceof Error ? error.message : String(error)
 					this.postMessage({ type: "reviseError", message: errorMessage })

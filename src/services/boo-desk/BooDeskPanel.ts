@@ -201,6 +201,28 @@ export class BooDeskPanel {
 		await this.panel.webview.postMessage({ type: "action", action: "focusInput" })
 	}
 
+	/**
+	 * Focus the Desk at the document with the given absolute file path (the
+	 * "Open in Boo" command's entry point — the explorer/editor context menu
+	 * knows a path, not a nav id).
+	 */
+	public async openDocumentByPath(filePath: string): Promise<void> {
+		const root = this.workspaceRoot
+		if (!root) {
+			return
+		}
+		if (this.navItems.length === 0) {
+			await this.refreshNav()
+		}
+		const id = path.relative(root, filePath)
+		const item = this.navItems.find((navItem) => navItem.id === id)
+		if (!item) {
+			vscode.window.showWarningMessage("Boo Code: this file isn't part of the Desk's navigator yet.")
+			return
+		}
+		await this.openDocument(id)
+	}
+
 	private async openDocument(id: string): Promise<void> {
 		const root = this.workspaceRoot
 		const item = this.navItems.find((navItem) => navItem.id === id)
@@ -225,6 +247,10 @@ export class BooDeskPanel {
 			openRaw: async () => {
 				await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: false })
 			},
+			// Single delegation grammar: compose the brief into the rail
+			// (editable, writer sends it themselves) instead of dispatching a
+			// task directly — same mechanism Home action buttons use.
+			composeRevise: (brief) => this.composeIntent(brief),
 		})
 
 		this.activeId = id

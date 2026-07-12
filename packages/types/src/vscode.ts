@@ -50,6 +50,8 @@ export const commandIds = [
 	"showRipgrepDiagnostic",
 
 	"workspaceInit",
+	"openInDesk",
+	"openDesk",
 ] as const
 
 export type CommandId = (typeof commandIds)[number]

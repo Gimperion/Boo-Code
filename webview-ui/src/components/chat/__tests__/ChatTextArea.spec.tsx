@@ -1237,4 +1237,51 @@ describe("ChatTextArea", () => {
 			expect(trigger).toBeDisabled()
 		})
 	})
+
+	describe("mode selector visibility in a Boo workspace", () => {
+		it("is hidden by default in a Boo workspace", () => {
+			;(useExtensionState as ReturnType<typeof vi.fn>).mockReturnValue({
+				filePaths: [],
+				openedTabs: [],
+				taskHistory: [],
+				cwd: "/test/workspace",
+				isBooWorkspace: true,
+				showModePicker: false,
+			})
+
+			render(<ChatTextArea {...defaultProps} />)
+
+			expect(screen.queryByTestId("mode-selector-trigger")).not.toBeInTheDocument()
+		})
+
+		it("re-shows in a Boo workspace when the power-user setting is on", () => {
+			;(useExtensionState as ReturnType<typeof vi.fn>).mockReturnValue({
+				filePaths: [],
+				openedTabs: [],
+				taskHistory: [],
+				cwd: "/test/workspace",
+				isBooWorkspace: true,
+				showModePicker: true,
+			})
+
+			render(<ChatTextArea {...defaultProps} />)
+
+			expect(screen.getByTestId("mode-selector-trigger")).toBeInTheDocument()
+		})
+
+		it("is shown outside a Boo workspace regardless of the setting", () => {
+			;(useExtensionState as ReturnType<typeof vi.fn>).mockReturnValue({
+				filePaths: [],
+				openedTabs: [],
+				taskHistory: [],
+				cwd: "/test/workspace",
+				isBooWorkspace: false,
+				showModePicker: false,
+			})
+
+			render(<ChatTextArea {...defaultProps} />)
+
+			expect(screen.getByTestId("mode-selector-trigger")).toBeInTheDocument()
+		})
+	})
 })

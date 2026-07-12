@@ -11,11 +11,7 @@ import type {
 import { parseBlocks, type ManuscriptBlock } from "./parseBlocks"
 import { captureSelection, type CapturedSelection } from "./selection"
 
-/**
- * How manuscript messages reach the host. The standalone viewer posts them
- * raw over the webview channel; the Desk wraps them in its doc-channel
- * envelope. The document state machine is identical either way.
- */
+/** How manuscript messages reach the host — the Desk's doc-channel envelope. */
 export interface DocTransport {
 	post: (message: ManuscriptWebviewMessage) => void
 	subscribe: (onMessage: (message: ManuscriptHostMessage) => void) => () => void
@@ -50,8 +46,8 @@ export interface ManuscriptDoc {
 	handleOpenRaw: () => void
 }
 
-/** Per-document viewer state, shared by ManuscriptViewerApp and the Desk. */
-export function useManuscriptDoc(transport: DocTransport): ManuscriptDoc {
+/** Per-document viewer state for the Desk's document region. */
+export function useManuscriptDoc(transport: DocTransport, onReviseComposed?: () => void): ManuscriptDoc {
 	const [text, setText] = useState<string>("")
 	const [componentName, setComponentName] = useState<string>("")
 	const [annotations, setAnnotations] = useState<ResolvedAnnotation[]>([])
@@ -71,15 +67,18 @@ export function useManuscriptDoc(transport: DocTransport): ManuscriptDoc {
 					setAnnotations(message.annotations)
 					setReviseBusy(false)
 					break
-				case "reviseStarted":
 				case "reviseError":
 					setReviseBusy(false)
+					break
+				case "reviseComposed":
+					setReviseBusy(false)
+					onReviseComposed?.()
 					break
 			}
 		})
 		transport.post({ type: "ready" })
 		return unsubscribe
-	}, [transport])
+	}, [transport, onReviseComposed])
 
 	const openAnnotations = useMemo(() => annotations.filter((a) => a.status === "open"), [annotations])
 

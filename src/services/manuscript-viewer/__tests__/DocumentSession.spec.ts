@@ -29,11 +29,11 @@ vi.mock("vscode", () => ({
 }))
 
 vi.mock("../reviseFlow", () => ({
-	dispatchRevise: vi.fn(async () => "task-123"),
+	buildReviseBrief: vi.fn(async () => ({ brief: "brief text", annotationIds: ["a1"] })),
 }))
 
 import { DocumentSession } from "../DocumentSession"
-import { dispatchRevise } from "../reviseFlow"
+import { buildReviseBrief } from "../reviseFlow"
 
 function makeAnnotation(overrides: Partial<Annotation> = {}): Annotation {
 	return {
@@ -52,6 +52,7 @@ describe("DocumentSession", () => {
 	let dir: string
 	let posted: ManuscriptHostMessage[]
 	let openRaw: ReturnType<typeof vi.fn>
+	let composeRevise: ReturnType<typeof vi.fn>
 	let session: DocumentSession
 
 	const text = "The tide came in.\n"
@@ -60,6 +61,7 @@ describe("DocumentSession", () => {
 		dir = await fs.mkdtemp(path.join(os.tmpdir(), "boo-doc-session-"))
 		posted = []
 		openRaw = vi.fn(async () => {})
+		composeRevise = vi.fn(async () => {})
 
 		const documentPath = path.join(dir, "main.md")
 		await fs.writeFile(documentPath, text)
@@ -73,6 +75,7 @@ describe("DocumentSession", () => {
 			document,
 			postMessage: (message) => posted.push(message),
 			openRaw,
+			composeRevise,
 		})
 	})
 
@@ -112,14 +115,15 @@ describe("DocumentSession", () => {
 		expect(openRaw).toHaveBeenCalledOnce()
 	})
 
-	it("posts reviseStarted with the dispatched task id", async () => {
+	it("composes the brief into the rail instead of dispatching a task", async () => {
 		await session.handleMessage({ type: "saveAnnotation", annotation: makeAnnotation() })
 		posted = []
 
 		await session.handleMessage({ type: "revise", annotationIds: ["a1"] })
 
-		expect(dispatchRevise).toHaveBeenCalledOnce()
-		expect(posted[0]).toEqual({ type: "reviseStarted", taskId: "task-123" })
+		expect(buildReviseBrief).toHaveBeenCalledOnce()
+		expect(composeRevise).toHaveBeenCalledWith("brief text")
+		expect(posted).toEqual([{ type: "reviseComposed" }])
 	})
 
 	it("uses the displayName override for the component header", async () => {
@@ -131,6 +135,7 @@ describe("DocumentSession", () => {
 			document,
 			postMessage: (message) => posted.push(message),
 			openRaw,
+			composeRevise,
 			displayName: "Foundation",
 		})
 		posted = []

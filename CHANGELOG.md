@@ -8,6 +8,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 3.64.0
+
+The unified workspace release: one document-review-centric surface — **the Desk** — where the writer reads, annotates, and talks to the AI, replacing the toggle-dance between the chat sidebar, the manuscript tab, and pop-ups.
+
+### Added
+
+- **The Desk:** opening a Boo workspace now opens a single editor-area panel with three regions — a project navigator on the left, the rendered manuscript in the center, and the conversation rail on the right. It restores across window reloads, and the editor group is locked so opening files from the explorer doesn't cover it. Every artifact is still a plain markdown file; the explorer and raw text editors remain the source view.
+- **The navigator is Project Home:** the left rail shows the project's real shape — foundation, project outline, and each component (expandable to outline + draft) — with live state on every row: fidelity badge, word count, open gap count, unresolved note count, and a project-wide gap tally. Foundation, outlines, and drafts all render and annotate in the document region; no per-file editor associations needed.
+- **Gap markers are clickable:** `[gap: …]` and `[gap-waived: …]` markers render as first-class affordances in the manuscript — click one to take it up in the conversation rail.
+- **Home and the next move:** with no document selected, the center column shows a landing state that reads the workspace and proposes the next move — "Start with an interview," "Sketch the project's structure," "Develop Chapter 2 from your 3 notes," or a resume pointer to where the last session left off. Action buttons pre-compose a concierge message into the chat box, editable before you send it.
+- **Tabbed conversation rail:** the right rail houses the full chat and the current document's annotations as tabs of one column — comment→revise flows surface there, in place, instead of yanking focus to the sidebar.
+- **The sidebar points to the Desk:** in a Boo workspace the activity-bar chat view no longer mounts a second copy of the chat — it shows a "Your desk is open" redirect with a button that reveals (or creates) the Desk, which is now the workspace's only bound chat surface.
+- **Open in Boo:** right-click a `main.md` or `outline.md` in the explorer (or run "Open in Boo" from the palette on the active file) to jump straight to that document in the Desk's navigator. A companion "Open Desk" command reveals the Desk without targeting a document.
+
+### Changed
+
+- **Revise now composes, it doesn't dispatch:** the Revise button packages your open annotations into a handoff brief and drops it into the Desk's chat composer — editable, sent by you — instead of silently starting a Revise task. This is the same delegation grammar Home's action buttons use: the AI never sends a message on your behalf.
+- **Mode picker hidden in Boo workspaces:** Collaborate is the sole chat entry point, so the composer's mode picker is gone by default (specialists remain fully configurable in `.boo/agents.yaml`). The new `boo-code.showModePicker` setting brings it back for power users; outside a Boo workspace the picker is always shown.
+
+### Removed
+
+- **Standalone manuscript custom editor retired:** the rendered, annotatable manuscript view now lives exclusively in the Desk's document region. Boo no longer writes a `workbench.editorAssociations` entry for `components/*/main.md`, so those files open as plain markdown outside the Desk.
+
+Non-Boo workspaces are unchanged: the Desk never appears, and the inherited chat behaves as before.
+
 ## 3.63.0
 
 ### Added

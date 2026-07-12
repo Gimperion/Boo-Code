@@ -51,8 +51,6 @@ import { initializeI18n } from "./i18n"
 import { initializeModelCacheRefresh } from "./api/providers/fetchers/modelCache"
 import { initZooCodeAuth } from "./services/zoo-code-auth"
 import { detectWorkspace, ensureAgentsFile } from "./services/boo-workspace"
-import { ManuscriptEditorProvider } from "./services/manuscript-viewer/ManuscriptEditorProvider"
-import { ensureManuscriptEditorAssociation } from "./services/manuscript-viewer/editorAssociation"
 import { getTabPanel } from "./activate/registerCommands"
 import { shouldAutoOpenEditorTab } from "./activate/shouldAutoOpenEditorTab"
 import { BooDeskPanel, registerDeskSerializer } from "./services/boo-desk/BooDeskPanel"
@@ -244,9 +242,6 @@ export async function activate(context: vscode.ExtensionContext) {
 		}),
 	)
 
-	// Rendered, annotatable viewer for Boo component manuscripts (components/*/main.md).
-	context.subscriptions.push(ManuscriptEditorProvider.register(context))
-
 	// Check for worktree auto-open path (set when switching to a worktree)
 	await checkWorktreeAutoOpen(context, outputChannel)
 
@@ -377,9 +372,6 @@ export async function activate(context: vscode.ExtensionContext) {
 		} catch (error) {
 			outputChannel.appendLine(`[BooWorkspace] Failed to ensure agents.yaml: ${error}`)
 		}
-
-		// Default components/*/main.md to the manuscript viewer in this workspace.
-		await ensureManuscriptEditorAssociation()
 
 		// The Desk (unified workspace panel) restores across reloads and opens
 		// by default (boo-code.defaultView), replacing the chat editor tab.

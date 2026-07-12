@@ -45,5 +45,10 @@
 	"rail": {
 		"chat": "Chat",
 		"annotations": "Annotations"
+	},
+	"sidebarRedirect": {
+		"heading": "Your desk is open",
+		"body": "This workspace's conversation lives in the Desk — the unified surface for reading, annotating, and drafting your project.",
+		"openDesk": "Open your Desk"
 	}
 }

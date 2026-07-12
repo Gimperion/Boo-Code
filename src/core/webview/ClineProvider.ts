@@ -73,6 +73,7 @@ import { McpServerManager } from "../../services/mcp/McpServerManager"
 import { MarketplaceManager } from "../../services/marketplace"
 import { ShadowCheckpointService } from "../../services/checkpoints/ShadowCheckpointService"
 import { CodeIndexManager } from "../../services/code-index/manager"
+import { detectWorkspace } from "../../services/boo-workspace"
 import type { IndexProgressUpdate } from "../../services/code-index/interfaces/manager"
 import { MdmService } from "../../services/mdm/MdmService"
 import { SkillsManager } from "../../services/skills/SkillsManager"
@@ -151,6 +152,10 @@ export class ClineProvider
 	private cloudOrganizationsCache: CloudOrganizationMembership[] | null = null
 	private cloudOrganizationsCacheTimestamp: number | null = null
 	private static readonly CLOUD_ORGANIZATIONS_CACHE_DURATION_MS = 5 * 1000 // 5 seconds
+
+	// A workspace's Boo-ness doesn't change during a session, so cache the one
+	// fs stat rather than re-checking on every state push to the webview.
+	private isBooWorkspaceCache: boolean | undefined
 
 	/**
 	 * Monotonically increasing sequence number for clineMessages state pushes.
@@ -623,7 +628,21 @@ export class ClineProvider
 	public static async getInstance(): Promise<ClineProvider | undefined> {
 		let visibleProvider = ClineProvider.getVisibleInstance()
 
-		// If no visible provider, try to show the sidebar view
+		if (!visibleProvider) {
+			// Prefer revealing an existing editor-hosted instance (the Desk)
+			// over stealing focus to the sidebar — in a Boo workspace the Desk
+			// is meant to be the only bound chat surface.
+			const deskInstance = Array.from(this.activeInstances).find(
+				(instance) => instance.renderContext === "editor",
+			)
+			if (deskInstance?.view && "reveal" in deskInstance.view) {
+				;(deskInstance.view as vscode.WebviewPanel).reveal(undefined, true)
+				await delay(100)
+				visibleProvider = ClineProvider.getVisibleInstance()
+			}
+		}
+
+		// If still no visible provider, try to show the sidebar view
 		if (!visibleProvider) {
 			await vscode.commands.executeCommand(`${Package.name}.SidebarProvider.focus`)
 			// Wait briefly for the view to become visible
@@ -2129,6 +2148,7 @@ export class ClineProvider
 
 		const telemetryKey = process.env.POSTHOG_API_KEY
 		const machineId = vscode.env.machineId
+		const isBooWorkspace = await this.getIsBooWorkspace()
 		const mergedAllowedCommands = this.mergeAllowedCommands(allowedCommands)
 		const mergedDeniedCommands = this.mergeDeniedCommands(deniedCommands)
 		const cwd = this.cwd
@@ -2292,6 +2312,8 @@ export class ClineProvider
 			})(),
 			...zooCodeState,
 			debug: vscode.workspace.getConfiguration(Package.name).get<boolean>("debug", false),
+			isBooWorkspace,
+			showModePicker: vscode.workspace.getConfiguration(Package.name).get<boolean>("showModePicker", false),
 		}
 	}
 
@@ -3140,6 +3162,13 @@ export class ClineProvider
 
 	public get cwd() {
 		return this.currentWorkspacePath || getWorkspacePath()
+	}
+
+	private async getIsBooWorkspace(): Promise<boolean> {
+		if (this.isBooWorkspaceCache === undefined) {
+			this.isBooWorkspaceCache = (await detectWorkspace(this.cwd)) === "boo-workspace"
+		}
+		return this.isBooWorkspaceCache
 	}
 
 	/**
